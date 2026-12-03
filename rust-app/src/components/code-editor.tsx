@@ -39,8 +39,9 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
     },
     revealMatch(match: TextMatch, options?: RevealOptions) {
       const pre = wrapRef.current?.querySelector('pre')
+      if (options?.focus) areaRef.current?.setSelectionRange(match.start, match.end)
       if (pre instanceof HTMLElement) revealInElement(pre, match, { focus: false })
-      if (areaRef.current) revealInTextarea(areaRef.current, match, wrapRef.current || undefined, options)
+      else if (areaRef.current) revealInTextarea(areaRef.current, match, wrapRef.current || undefined, options)
     },
   }))
 

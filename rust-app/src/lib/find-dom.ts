@@ -87,6 +87,39 @@ export function rangeFromOffsets(root: HTMLElement, start: number, end: number):
   return range
 }
 
+function isScroller(el: Element): boolean {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el)
+  if (!style) return false
+  return /(auto|scroll|overlay)/.test(style.overflowY) && el.scrollHeight > el.clientHeight
+}
+
+// Center a viewport-relative y coordinate in every scrollable ancestor of
+// `from`, innermost first, so the point lands mid-screen even when scrollers
+// are nested (code block inside the note pane, note pane inside the page).
+function centerPoint(from: Element, getY: () => number | null): void {
+  const doc = from.ownerDocument
+  let el: Element | null = from.parentElement
+  while (el) {
+    if (isScroller(el)) {
+      const y = getY()
+      if (y === null) return
+      const box = el.getBoundingClientRect()
+      el.scrollTop += y - (box.top + el.clientHeight / 2)
+    }
+    el = el.parentElement
+  }
+  const page = doc.scrollingElement
+  const view = doc.defaultView
+  const y = getY()
+  if (page && view && y !== null) page.scrollTop += y - view.innerHeight / 2
+}
+
+function rangeMidY(range: Range): number | null {
+  const rect = range.getBoundingClientRect()
+  if (!rect.width && !rect.height) return null
+  return rect.top + rect.height / 2
+}
+
 export function revealInElement(root: HTMLElement, match: TextMatch, options: RevealOptions = {}): void {
   const range = rangeFromOffsets(root, match.start, match.end)
   if (!range) return
@@ -97,7 +130,46 @@ export function revealInElement(root: HTMLElement, match: TextMatch, options: Re
     sel?.addRange(range)
   }
   const mark = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement
-  mark?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  if (!mark) return
+  if (rangeMidY(range) === null) {
+    mark.scrollIntoView({ block: 'center', inline: 'nearest' })
+    return
+  }
+  centerPoint(mark, () => rangeMidY(range))
+}
+
+const MIRROR_PROPS = [
+  'boxSizing', 'width', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft',
+  'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight',
+  'tabSize', 'textIndent', 'textTransform', 'wordSpacing', 'whiteSpace', 'overflowWrap', 'wordBreak',
+] as const
+
+// Measures the y offset (inside the textarea's content) of a character, with
+// soft-wrapped lines accounted for, using an off-screen mirror element.
+function textareaOffsetY(el: HTMLTextAreaElement, index: number): { top: number; height: number } {
+  const doc = el.ownerDocument
+  const cs = doc.defaultView?.getComputedStyle(el)
+  const mirror = doc.createElement('div')
+  const ms = mirror.style
+  if (cs) for (const prop of MIRROR_PROPS) ms[prop] = cs[prop]
+  if (cs) ms.width = `${el.clientWidth + Number.parseFloat(cs.borderLeftWidth || '0') + Number.parseFloat(cs.borderRightWidth || '0')}px`
+  if (el.getAttribute('wrap') === 'off') ms.whiteSpace = 'pre'
+  else if (!cs || cs.whiteSpace === 'normal') ms.whiteSpace = 'pre-wrap'
+  ms.position = 'absolute'
+  ms.visibility = 'hidden'
+  ms.top = '0'
+  ms.left = '-99999px'
+  ms.overflow = 'hidden'
+  mirror.textContent = el.value.slice(0, index)
+  const marker = doc.createElement('span')
+  marker.textContent = el.value.slice(index, index + 1) || '.'
+  mirror.appendChild(marker)
+  doc.body.appendChild(mirror)
+  const top = marker.offsetTop
+  const height = marker.offsetHeight
+  mirror.remove()
+  return { top, height }
 }
 
 export function revealInTextarea(
@@ -107,14 +179,15 @@ export function revealInTextarea(
   options: RevealOptions = {},
 ): void {
   if (options.focus) el.setSelectionRange(match.start, match.end)
+  const { top, height } = textareaOffsetY(el, match.start)
   const host = scroller || el
-  const before = el.value.slice(0, match.start)
-  const line = before.split('\n').length - 1
-  const cs = el.ownerDocument.defaultView?.getComputedStyle(el)
-  const fontSize = Number.parseFloat(cs?.fontSize || '') || 16
-  const lineHeight = Number.parseFloat(cs?.lineHeight || '') || fontSize * 1.5
-  const pad = Number.parseFloat(cs?.paddingTop || '') || 0
-  host.scrollTop = Math.max(0, line * lineHeight + pad - host.clientHeight / 3)
+  if (host === el && el.scrollHeight > el.clientHeight) {
+    el.scrollTop = Math.max(0, top + height / 2 - el.clientHeight / 2)
+  }
+  centerPoint(el, () => {
+    const box = el.getBoundingClientRect()
+    return box.top + el.clientTop + top - el.scrollTop + height / 2
+  })
 }
 
 export function clearElementSelection(root: HTMLElement | null): void {
