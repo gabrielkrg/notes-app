@@ -692,6 +692,7 @@ function startEditing() {
             tree={tree}
             route={route}
             bookmarks={bookmarks}
+            bookmarkItems={bookmarkEntries(bookmarks, content.pages)}
             onGo={go}
             onOpenSplit={openSplit}
             canCreate={desktop}
