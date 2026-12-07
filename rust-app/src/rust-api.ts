@@ -42,6 +42,8 @@ export async function installRustApi(): Promise<void> {
     deleteFolder: (opts) => call('delete_folder', opts),
     renameNote: (opts) => call('rename_note', opts),
     renameFolder: (opts) => call('rename_folder', opts),
+    moveNote: (opts) => call('move_note', opts),
+    moveFolder: (opts) => call('move_folder', opts),
     getNotesRoot: () => call('get_notes_root'),
     getNotesRoots: () => call('get_notes_roots'),
     setNotesRoot: (dir) => call('set_notes_root', { dir }),

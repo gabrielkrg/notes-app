@@ -514,6 +514,57 @@ impl Vault {
             .retain(|p, _| !p.starts_with(&from) && !p.starts_with(&target));
         Ok(dest)
     }
+    /// Move a note (or a whole folder) into another folder, keeping its name.
+    pub fn move_entry(&mut self, from: &str, to_dir: &str, folder: bool) -> Result<String> {
+        if !folder && !note(from) {
+            return Err("Only note files can be moved".into());
+        }
+        let source = self.resolve(from)?;
+        let dir = self.resolve(to_dir)?;
+        if folder {
+            if self.roots.contains(&source) {
+                return Err("Attached notes folders cannot be moved".into());
+            }
+            if !source.is_dir() {
+                return Err("Folder not found".into());
+            }
+            if dir.starts_with(&source) {
+                return Err("A folder cannot be moved into itself".into());
+            }
+        } else if !source.is_file() {
+            return Err("Note not found".into());
+        }
+        if !dir.is_dir() {
+            return Err("Destination folder not found".into());
+        }
+        let normalized = from.replace('\\', "/");
+        let name = normalized
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .filter(|n| !n.is_empty())
+            .ok_or("Invalid path")?;
+        let dest = format!("{}/{name}", to_dir.replace('\\', "/").trim_end_matches('/'));
+        let target = self.resolve(&dest)?;
+        if target == source {
+            return Ok(dest);
+        }
+        if target.exists() {
+            return Err(format!("{name} already exists in that folder"));
+        }
+        if fs::rename(&source, &target).is_err() {
+            // Different drives (e.g. two attached roots): copy, then remove.
+            if folder {
+                return Err("Folders can only be moved within the same drive".into());
+            }
+            let raw = fs::read_to_string(&source).map_err(err)?;
+            atomic_write(&target, &raw, false)?;
+            fs::remove_file(&source).map_err(err)?;
+        }
+        self.cache
+            .retain(|p, _| !p.starts_with(&source) && !p.starts_with(&target));
+        Ok(dest)
+    }
     pub fn read_asset(&self, file: &str) -> Result<Asset> {
         let mime = match extension(file).as_str() {
             "png" => "image/png",
@@ -627,6 +678,29 @@ mod tests {
             .delete_folder(&renamed, "Renamed", &["Renamed".into()])
             .unwrap();
         assert!(vault.snapshot().unwrap().is_empty());
+    }
+    #[test]
+    fn move_notes_and_folders() {
+        let (_temp, mut vault, _) = fixture();
+        let a = vault.create("", "A", "", true).unwrap();
+        let b = vault.create("", "B", "", true).unwrap();
+        assert_eq!(a.file, "notes/a/index.md");
+        let note = vault.create("notes/a", "Hello", "markdown", false).unwrap();
+        let moved = vault.move_entry(&note.file, "notes/b", false).unwrap();
+        assert_eq!(moved, "notes/b/hello.md");
+        let snapshot = vault.snapshot().unwrap();
+        assert!(snapshot.contains_key("notes/b/hello.md"));
+        assert!(!snapshot.contains_key(&note.file));
+        assert_eq!(vault.move_entry(&moved, "notes/b", false).unwrap(), moved);
+        let clash = vault.create("notes/a", "Hello", "markdown", false).unwrap();
+        assert!(vault.move_entry(&clash.file, "notes/b", false).is_err());
+        assert!(vault.move_entry("notes/a", "notes/a", true).is_err());
+        let folder = vault.move_entry("notes/a", "notes/b", true).unwrap();
+        assert_eq!(folder, "notes/b/a");
+        assert!(vault.snapshot().unwrap().contains_key("notes/b/a/hello.md"));
+        assert!(vault.move_entry("notes/b", "notes/b/a", true).is_err());
+        assert!(vault.move_entry("notes", "notes/b", true).is_err());
+        assert!(vault.move_entry(&b.file, "notes/missing", false).is_err());
     }
     #[test]
     fn safety_and_hidden_files() {

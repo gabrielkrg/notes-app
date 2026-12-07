@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   Bookmark,
   ChevronRight,
@@ -60,6 +60,7 @@ import type { BookmarkEntry } from '@/lib/bookmarks.ts'
 import type { DeleteTarget } from '@/lib/note-delete.ts'
 import type { NoteKind } from '@/lib/note-name.ts'
 import type { RenameTarget } from '@/lib/note-rename.ts'
+import { MOVE_MIME, canDropInto, parentPath, sourcePath, type MoveSource } from '@/lib/tree-move.ts'
 
 type CreateRequest = { kind: NoteKind; parent: string }
 
@@ -71,6 +72,91 @@ const FolderCollapseContext = createContext({
   token: 0,
   collapseAll: () => {},
 })
+
+type TreeDrag = {
+  /** Props that make a row draggable; empty when the item cannot move. */
+  dragProps: (source: MoveSource | null) => Record<string, unknown>
+  /** Props that make a row accept drops into folder `dir`. */
+  dropProps: (dir: string, openFolder?: () => void) => Record<string, unknown>
+  overDir: string | null
+  dragging: string | null
+}
+
+const noDrag: TreeDrag = { dragProps: () => ({}), dropProps: () => ({}), overDir: null, dragging: null }
+const TreeDragContext = createContext<TreeDrag>(noDrag)
+
+const HOVER_OPEN_MS = 600
+
+function useTreeDragState(
+  onMove: ((source: MoveSource, to: string) => void) | undefined,
+  githubLabels: string[],
+): TreeDrag {
+  const [source, setSource] = useState<MoveSource | null>(null)
+  const [overDir, setOverDir] = useState<string | null>(null)
+  const hover = useRef<{ dir: string; timer: number } | null>(null)
+
+  function clearHover() {
+    if (hover.current) window.clearTimeout(hover.current.timer)
+    hover.current = null
+  }
+
+  function reset() {
+    clearHover()
+    setSource(null)
+    setOverDir(null)
+  }
+
+  if (!onMove) return noDrag
+
+  const locked = (path: string) => isGithubVirtualPath(path, githubLabels)
+
+  return {
+    overDir,
+    dragging: source ? sourcePath(source) : null,
+    dragProps(next) {
+      if (!next || locked(sourcePath(next))) return { draggable: false }
+      return {
+        draggable: true,
+        onDragStart(event: DragEvent) {
+          event.stopPropagation()
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData(MOVE_MIME, sourcePath(next))
+          event.dataTransfer.setData('text/plain', sourcePath(next))
+          setSource(next)
+        },
+        onDragEnd: reset,
+      }
+    },
+    dropProps(dir, openFolder) {
+      if (!source || locked(dir) || !canDropInto(source, dir)) return {}
+      return {
+        onDragOver(event: DragEvent) {
+          event.preventDefault()
+          event.stopPropagation()
+          event.dataTransfer.dropEffect = 'move'
+          if (overDir !== dir) setOverDir(dir)
+          if (openFolder && hover.current?.dir !== dir) {
+            clearHover()
+            hover.current = { dir, timer: window.setTimeout(openFolder, HOVER_OPEN_MS) }
+          }
+        },
+        onDragLeave(event: DragEvent) {
+          const next = event.relatedTarget as Node | null
+          if (next && (event.currentTarget as Node).contains(next)) return
+          if (hover.current?.dir === dir) clearHover()
+          setOverDir((current) => (current === dir ? null : current))
+        },
+        onDrop(event: DragEvent) {
+          event.preventDefault()
+          event.stopPropagation()
+          const moving = source
+          reset()
+          onMove(moving, dir)
+        },
+      }
+    },
+  }
+}
 
 function useOpenFolders(nodes: NavNode[], route: string, token: number) {
   const activeId = dirOpenId(nodes, route)
@@ -249,6 +335,7 @@ type AppSidebarProps = {
   onRename?: (target: RenameTarget) => void
   onRemoveRoot?: (dir: string) => void
   onOpenBookmarks?: () => void
+  onMove?: (source: MoveSource, to: string) => void
 }
 
 export function AppSidebar({
@@ -267,7 +354,9 @@ export function AppSidebar({
   onRename,
   onRemoveRoot,
   onOpenBookmarks,
+  onMove,
 }: AppSidebarProps) {
+  const treeDrag = useTreeDragState(onMove, githubLabels)
   const { isMobile: sidebarIsMobile, setOpen, openMobile, setOpenMobile } = useSidebar()
   const menuRef = useRef<HTMLElement>(null)
   const [focusRequest, setFocusRequest] = useState(0)
@@ -352,8 +441,14 @@ export function AppSidebar({
     setToken((n) => n + 1)
   }
   const singleRoot = roots.length === 1 ? roots[0] : null
+  // With one notes folder its contents sit at the top level, so the group itself
+  // stands in for that folder as a drop target.
+  const rootLabel = singleRoot ? tree[0]?.path.split('/')[0] || '' : ''
   const notesGroup = (
-    <SidebarGroup>
+    <SidebarGroup
+      className={`rounded-md ${treeDrag.overDir && treeDrag.overDir === rootLabel ? 'bg-sidebar-accent/60 ring-1 ring-sidebar-ring/70' : ''}`}
+      {...(rootLabel ? treeDrag.dropProps(rootLabel) : {})}
+    >
       <div className="group/folders-label relative">
         <SidebarGroupLabel>Folders</SidebarGroupLabel>
         <Tooltip>
@@ -398,6 +493,7 @@ export function AppSidebar({
 
   return (
     <FolderCollapseContext.Provider value={{ token, collapseAll }}>
+    <TreeDragContext.Provider value={treeDrag}>
     <Sidebar variant="inset" collapsible="offcanvas" side={sidebarIsMobile ? 'right' : 'left'}>
       <nav ref={menuRef} aria-label="Main menu" className="contents" onKeyDown={onMenuKey}>
       <SidebarHeader>
@@ -484,6 +580,7 @@ export function AppSidebar({
       <SidebarRail />
       </nav>
     </Sidebar>
+    </TreeDragContext.Provider>
     </FolderCollapseContext.Provider>
   )
 }
@@ -602,6 +699,9 @@ function CreateRootButton({
     </Tooltip>
   )
 }
+
+const DROP_TARGET_CLASS =
+  'data-[drop-target]:bg-sidebar-accent data-[drop-target]:ring-1 data-[drop-target]:ring-sidebar-ring/70 data-[dragging]:opacity-50'
 
 /** Ctrl/Cmd-click (on its own) means "open this over in the split pane". */
 function wantsSplit(event: MouseEvent) {
@@ -723,6 +823,8 @@ function FolderNode({
   const canRemoveRoot = Boolean(onRemoveRoot && attachedRoot)
   const { isMobile, setOpenMobile } = useSidebar()
   const itemRef = useCenterActive(active)
+  const drag = useContext(TreeDragContext)
+  const dropTarget = drag.overDir === node.path
 
   function handleOpenChange(next: boolean) {
     const change = folderOpenChange(next, hrefForNode(node), route)
@@ -838,9 +940,17 @@ function FolderNode({
             asChild
             isActive={active}
             tooltip={depth === 0 ? node.label : undefined}
-            className={depthPad(depth)}
+            className={`${depthPad(depth)} ${DROP_TARGET_CLASS}`}
           >
-            <CollapsibleTrigger onClick={handleTriggerClick}>{label}</CollapsibleTrigger>
+            <CollapsibleTrigger
+              onClick={handleTriggerClick}
+              data-drop-target={dropTarget || undefined}
+              data-dragging={drag.dragging === node.path || undefined}
+              {...drag.dragProps(attachedRoot || isGithubRoot ? null : { kind: 'folder', path: node.path })}
+              {...drag.dropProps(node.path, () => onOpenChange(true))}
+            >
+              {label}
+            </CollapsibleTrigger>
           </SidebarMenuButton>
         </ItemMenu>
         {nested}
@@ -883,6 +993,7 @@ function PageLink({
 
   const { isMobile, setOpenMobile } = useSidebar()
   const itemRef = useCenterActive(active)
+  const drag = useContext(TreeDragContext)
 
   const goToNote = (event: MouseEvent) => {
     event.preventDefault()
@@ -913,9 +1024,15 @@ function PageLink({
           asChild
           isActive={active}
           tooltip={depth === 0 ? node.label : undefined}
-          className={depthPad(depth)}
+          className={`${depthPad(depth)} ${DROP_TARGET_CLASS}`}
         >
-          <a href={`#/${page.route}`} onClick={goToNote}>
+          <a
+            href={`#/${page.route}`}
+            onClick={goToNote}
+            data-dragging={drag.dragging === page.file || undefined}
+            {...drag.dragProps(page.readonly ? null : { kind: 'note', file: page.file })}
+            {...drag.dropProps(parentPath(page.file))}
+          >
             {label}
           </a>
         </SidebarMenuButton>

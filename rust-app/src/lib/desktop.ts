@@ -25,6 +25,16 @@ export type RenameFolderInput = {
   name: string
 }
 
+export type MoveNoteInput = {
+  file: string
+  to: string
+}
+
+export type MoveFolderInput = {
+  path: string
+  to: string
+}
+
 export type GithubRemoteInput = {
   id: string
   url: string
@@ -73,6 +83,8 @@ export type DesktopApi = {
   deleteFolder(opts: DeleteFolderInput): Promise<{ path: string }>
   renameNote(opts: RenameNoteInput): Promise<{ file: string }>
   renameFolder(opts: RenameFolderInput): Promise<{ path: string }>
+  moveNote(opts: MoveNoteInput): Promise<{ file: string }>
+  moveFolder(opts: MoveFolderInput): Promise<{ path: string }>
   getNotesRoot(): Promise<string>
   getNotesRoots(): Promise<string[]>
   setNotesRoot(dir: string): Promise<string>

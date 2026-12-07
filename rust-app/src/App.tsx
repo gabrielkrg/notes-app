@@ -79,6 +79,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { HighlightProvider } from '@/lib/highlight-provider.tsx'
 import { AppearanceProvider, useAppearance } from '@/lib/appearance-provider'
 import { ThemeProvider } from '@/lib/theme'
+import { movedPath, type MoveSource } from '@/lib/tree-move.ts'
 import { bookmarkEntries, persistBookmarks, readBookmarks, toggleBookmark } from '@/lib/bookmarks.ts'
 import { noteEditorHref, storageKey } from '@/lib/config.ts'
 import { isDesktop } from '@/lib/desktop'
@@ -594,6 +595,31 @@ function startEditing() {
     setRenameTarget(null)
   }
 
+  async function moveItem(source: MoveSource, to: string) {
+    if (!window.desktop || !confirmLeave()) return
+    try {
+      const from = source.kind === 'note' ? source.file : source.path
+      const dest =
+        source.kind === 'note'
+          ? (await window.desktop.moveNote({ file: source.file, to })).file
+          : (await window.desktop.moveFolder({ path: source.path, to })).path
+      if (dest === from) return
+      setEditing(false)
+      setDirty(false)
+      setBookmarks((current) => persistBookmarks(current.map((file) => movedPath(file, from, dest))))
+      await reloadNotes()
+      const moved = (current: string, currentFile: string | undefined) => {
+        if (source.kind === 'note') return currentFile === source.file ? routeFor(dest) : current
+        return current && underPath(current, source.path) ? movedPath(current, source.path, dest) : current
+      }
+      const nextRoute = moved(route, page?.file)
+      const nextSplit = moved(split, splitPage?.file)
+      if (nextRoute !== route || nextSplit !== split) applyRoutes(nextRoute, nextSplit)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : String(err || 'Could not move that item'))
+    }
+  }
+
   async function handleDeleted(target: DeleteTarget) {
     const folderPath = target?.kind === 'folder' ? target.path : ''
     const deletedFile = target?.kind === 'note' ? target.file : ''
@@ -730,6 +756,7 @@ function startEditing() {
               if (!confirmLeave()) return
               setBookmarksOpen(true)
             }}
+            onMove={desktop ? moveItem : undefined}
           />
           <SidebarInset className="min-h-0 overflow-hidden">
             <div ref={splitRowRef} className="flex min-h-0 flex-1">

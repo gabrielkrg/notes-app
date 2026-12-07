@@ -323,7 +323,7 @@ impl AppState {
                 .map_err(|e| e.to_string())?
                 .read_asset(&text("file"))?)),
             "write_note" | "create_note" | "create_folder" | "delete_note" | "delete_folder"
-            | "rename_note" | "rename_folder" => {
+            | "rename_note" | "rename_folder" | "move_note" | "move_folder" => {
                 let _serial = self.snapshot_lock.lock().map_err(|e| e.to_string())?;
                 let mut vault = self.vault.lock().map_err(|e| e.to_string())?;
                 let result = match operation {
@@ -351,6 +351,12 @@ impl AppState {
                     }
                     "rename_note" => {
                         json!({"file":vault.rename_note(&text("file"), &text("name"))?})
+                    }
+                    "move_note" => {
+                        json!({"file":vault.move_entry(&text("file"), &text("to"), false)?})
+                    }
+                    "move_folder" => {
+                        json!({"path":vault.move_entry(&text("path"), &text("to"), true)?})
                     }
                     _ => json!({"path":vault.rename_folder(&text("path"), &text("name"))?}),
                 };
