@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
+import { EDITOR_SHORTCUT_LABELS, editorShortcut, type EditorAction } from '@/lib/editor-shortcuts.ts'
 import { collectText, revealInElement, revealInTextarea, type RevealOptions } from '@/lib/find-dom.ts'
 import type { TextMatch } from '@/lib/find-in-page.ts'
 import { htmlToMd, joinNote, mdToHtml, splitFrontmatter } from '@/lib/md-wysiwyg.ts'
@@ -105,6 +106,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
   function run(command: string, argument?: string) {
     visualRef.current?.focus()
     document.execCommand(command, false, argument)
+    if (command === 'insertOrderedList' || command === 'insertUnorderedList') unwrapListsFromParagraphs(visualRef.current)
     emitFromVisual()
   }
 
@@ -153,19 +155,35 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
     emitFromVisual()
   }
 
+  const actions: Record<EditorAction, () => void> = {
+    bold: () => run('bold'),
+    italic: () => run('italic'),
+    link: insertLink,
+    paragraph: () => run('formatBlock', '<p>'),
+    h1: () => run('formatBlock', '<h1>'),
+    h2: () => run('formatBlock', '<h2>'),
+    h3: () => run('formatBlock', '<h3>'),
+    orderedList: () => run('insertOrderedList'),
+    bulletList: () => run('insertUnorderedList'),
+    quote: () => run('formatBlock', '<blockquote>'),
+    inlineCode: () => wrapInline('code'),
+    codeBlock: wrapCodeBlock,
+  }
+
   function onVisualKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
-    const key = event.key.toLowerCase()
-    if (event.altKey || event.shiftKey || !(event.metaKey || event.ctrlKey)) return
-    if (key === 'b') {
-      event.preventDefault()
-      run('bold')
-    } else if (key === 'i') {
-      event.preventDefault()
-      run('italic')
-    } else if (key === 'k') {
-      event.preventDefault()
-      insertLink()
-    }
+    const action = editorShortcut({
+      key: event.key,
+      code: event.code,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+      altGraph: event.getModifierState('AltGraph'),
+    })
+    if (!action) return
+    event.preventDefault()
+    event.stopPropagation()
+    actions[action]()
   }
 
   return (
@@ -196,40 +214,40 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
       {tab === 'editor' ? (
         <>
           <div className="flex flex-wrap items-center gap-0.5 rounded-lg border p-1">
-            <ToolButton label="Bold" onClick={() => run('bold')}>
+            <ToolButton label="Bold" action="bold" onClick={actions.bold}>
               <Bold />
             </ToolButton>
-            <ToolButton label="Italic" onClick={() => run('italic')}>
+            <ToolButton label="Italic" action="italic" onClick={actions.italic}>
               <Italic />
             </ToolButton>
             <ToolSep />
-            <ToolButton label="Heading 1" onClick={() => run('formatBlock', '<h1>')}>
+            <ToolButton label="Heading 1" action="h1" onClick={actions.h1}>
               <Heading1 />
             </ToolButton>
-            <ToolButton label="Heading 2" onClick={() => run('formatBlock', '<h2>')}>
+            <ToolButton label="Heading 2" action="h2" onClick={actions.h2}>
               <Heading2 />
             </ToolButton>
-            <ToolButton label="Heading 3" onClick={() => run('formatBlock', '<h3>')}>
+            <ToolButton label="Heading 3" action="h3" onClick={actions.h3}>
               <Heading3 />
             </ToolButton>
             <ToolSep />
-            <ToolButton label="Bullet list" onClick={() => run('insertUnorderedList')}>
+            <ToolButton label="Bullet list" action="bulletList" onClick={actions.bulletList}>
               <List />
             </ToolButton>
-            <ToolButton label="Numbered list" onClick={() => run('insertOrderedList')}>
+            <ToolButton label="Numbered list" action="orderedList" onClick={actions.orderedList}>
               <ListOrdered />
             </ToolButton>
             <ToolSep />
-            <ToolButton label="Link" onClick={insertLink}>
+            <ToolButton label="Link" action="link" onClick={actions.link}>
               <Link />
             </ToolButton>
-            <ToolButton label="Inline code" onClick={() => wrapInline('code')}>
+            <ToolButton label="Inline code" action="inlineCode" onClick={actions.inlineCode}>
               <Code />
             </ToolButton>
-            <ToolButton label="Code block" onClick={wrapCodeBlock}>
+            <ToolButton label="Code block" action="codeBlock" onClick={actions.codeBlock}>
               <SquareCode />
             </ToolButton>
-            <ToolButton label="Quote" onClick={() => run('formatBlock', '<blockquote>')}>
+            <ToolButton label="Quote" action="quote" onClick={actions.quote}>
               <TextQuote />
             </ToolButton>
             <ToolButton label="Horizontal rule" onClick={() => run('insertHorizontalRule')}>
@@ -263,14 +281,33 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
   )
 })
 
-function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+
+function shortcutLabel(action: EditorAction) {
+  const label = EDITOR_SHORTCUT_LABELS[action]
+  return IS_MAC ? label.replace('Ctrl', '⌘').replace('Alt', '⌥') : label
+}
+
+function ToolButton({
+  label,
+  action,
+  onClick,
+  children,
+}: {
+  label: string
+  action?: EditorAction
+  onClick: () => void
+  children: ReactNode
+}) {
+  const title = action ? `${label} (${shortcutLabel(action)})` : label
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon-sm"
       aria-label={label}
-      title={label}
+      aria-keyshortcuts={action ? EDITOR_SHORTCUT_LABELS[action].replaceAll(' + ', '+').replace('Ctrl', 'Control') : undefined}
+      title={title}
       onMouseDown={(event) => event.preventDefault()}
       onClick={onClick}
     >
@@ -281,6 +318,13 @@ function ToolButton({ label, onClick, children }: { label: string; onClick: () =
 
 function ToolSep() {
   return <Separator orientation="vertical" className="mx-1 h-5" />
+}
+
+/** Chromium's list commands can leave a <ul>/<ol> inside a <p>, which the Markdown converter drops. */
+function unwrapListsFromParagraphs(root: HTMLElement | null) {
+  root?.querySelectorAll('p:has(> ul, > ol)').forEach((p) => {
+    p.replaceWith(...Array.from(p.childNodes))
+  })
 }
 
 function selectionIn(root: HTMLElement | null) {

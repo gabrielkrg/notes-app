@@ -39,8 +39,12 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
+  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
@@ -52,6 +56,7 @@ import { attachedRootForDir } from '@/lib/notes-roots.ts'
 import { centerScrollTop } from '@/lib/sidebar-scroll.ts'
 import { focusNoteContent, isTypingTarget, navigationShortcut } from '@/lib/navigation-shortcuts.ts'
 import { depthPad, dirOpenId, ensureOpenId, folderOpenChange, toggleOpenId, treeLine } from '@/lib/sidebar-tree.ts'
+import type { BookmarkEntry } from '@/lib/bookmarks.ts'
 import type { DeleteTarget } from '@/lib/note-delete.ts'
 import type { NoteKind } from '@/lib/note-name.ts'
 import type { RenameTarget } from '@/lib/note-rename.ts'
@@ -232,6 +237,7 @@ type AppSidebarProps = {
   tree: NavNode[]
   route: string
   bookmarks: string[]
+  bookmarkItems?: BookmarkEntry[]
   onGo: (route: string) => void
   onOpenSplit?: (route: string) => void
   canCreate?: boolean
@@ -249,6 +255,7 @@ export function AppSidebar({
   tree,
   route,
   bookmarks,
+  bookmarkItems = [],
   onGo,
   onOpenSplit,
   canCreate = false,
@@ -456,12 +463,13 @@ export function AppSidebar({
                   <span>Graph</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton tooltip="Bookmarks" onClick={onOpenBookmarks}>
-                  <Bookmark />
-                  <span>Bookmarks</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
+              <BookmarksMenu
+                items={bookmarkItems}
+                route={route}
+                onGo={onGo}
+                onOpenSplit={onOpenSplit}
+                onOpenSearch={onOpenBookmarks}
+              />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -477,6 +485,72 @@ export function AppSidebar({
       </nav>
     </Sidebar>
     </FolderCollapseContext.Provider>
+  )
+}
+
+function BookmarksMenu({
+  items,
+  route,
+  onGo,
+  onOpenSplit,
+  onOpenSearch,
+}: {
+  items: BookmarkEntry[]
+  route: string
+  onGo: (route: string) => void
+  onOpenSplit?: (route: string) => void
+  onOpenSearch?: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  return (
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <SidebarMenuItem>
+        <SidebarMenuButton tooltip="Bookmarks" onClick={onOpenSearch}>
+          <Bookmark />
+          <span>Bookmarks</span>
+        </SidebarMenuButton>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuAction
+            aria-label={open ? 'Hide bookmarks' : 'Show bookmarks'}
+            className="data-[state=open]:rotate-90"
+          >
+            <ChevronRight />
+          </SidebarMenuAction>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <SidebarMenuSub>
+            {items.length ? (
+              items.map((entry) => (
+                <SidebarMenuSubItem key={entry.file}>
+                  <SidebarMenuSubButton
+                    href={entry.route ? `#/${entry.route}` : undefined}
+                    aria-disabled={!entry.route}
+                    isActive={!!entry.route && entry.route === route}
+                    onClick={(event: MouseEvent) => {
+                      event.preventDefault()
+                      if (!entry.route) return
+                      if (onOpenSplit && wantsSplit(event)) {
+                        onOpenSplit(entry.route)
+                        return
+                      }
+                      onGo(entry.route)
+                      if (isMobile) setOpenMobile(false)
+                    }}
+                  >
+                    <FileText />
+                    <span>{entry.title}</span>
+                  </SidebarMenuSubButton>
+                </SidebarMenuSubItem>
+              ))
+            ) : (
+              <li className="px-2 py-1.5 text-xs text-muted-foreground">No bookmarks yet</li>
+            )}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </SidebarMenuItem>
+    </Collapsible>
   )
 }
 
