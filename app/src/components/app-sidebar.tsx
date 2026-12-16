@@ -496,7 +496,17 @@ function BookmarksMenu({
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
-        <SidebarMenuButton tooltip="Bookmarks" onClick={onOpenSearch}>
+        <SidebarMenuButton
+          tooltip={{
+            children: (
+              <>
+                Bookmarks
+                <ShortcutHint shift keyLabel="B" />
+              </>
+            ),
+          }}
+          onClick={onOpenSearch}
+        >
           <Bookmark />
           <span>Bookmarks</span>
         </SidebarMenuButton>

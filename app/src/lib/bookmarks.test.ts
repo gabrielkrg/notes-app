@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { bookmarkEntries, parseBookmarks, toggleBookmark } from './bookmarks.ts'
+import { bookmarkEntries, filterBookmarks, parseBookmarks, toggleBookmark } from './bookmarks.ts'
 
 describe('parseBookmarks', () => {
   it('defaults unknown values to an empty list', () => {
@@ -38,5 +38,26 @@ describe('bookmarkEntries', () => {
       { file: 'php/arrays.md', title: 'Arrays', route: 'php/arrays' },
       { file: 'missing.md', title: 'missing.md', route: null },
     ])
+  })
+})
+
+describe('filterBookmarks', () => {
+  const entries = [
+    { file: 'php/arrays.md', title: 'Arrays', route: 'php/arrays' },
+    { file: 'laravel/queues.md', title: 'Queues and jobs', route: 'laravel/queues' },
+  ]
+
+  it('returns every bookmark for an empty query', () => {
+    assert.deepEqual(filterBookmarks(entries, '  '), entries)
+  })
+
+  it('matches the title or the path, ignoring case', () => {
+    assert.deepEqual(filterBookmarks(entries, 'ARR').map((e) => e.file), ['php/arrays.md'])
+    assert.deepEqual(filterBookmarks(entries, 'laravel').map((e) => e.file), ['laravel/queues.md'])
+  })
+
+  it('needs every word to match', () => {
+    assert.deepEqual(filterBookmarks(entries, 'queues jobs').map((e) => e.file), ['laravel/queues.md'])
+    assert.deepEqual(filterBookmarks(entries, 'queues arrays'), [])
   })
 })

@@ -66,3 +66,13 @@ export function persistBookmarks(files: unknown): string[] {
   }
   return next
 }
+
+// Bookmarks whose title or path holds every word of the query, in any case.
+export function filterBookmarks(entries: BookmarkEntry[], query: string): BookmarkEntry[] {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean)
+  if (!words.length) return entries
+  return entries.filter((entry) => {
+    const haystack = `${entry.title} ${entry.file}`.toLowerCase()
+    return words.every((word) => haystack.includes(word))
+  })
+}

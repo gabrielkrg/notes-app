@@ -33,11 +33,20 @@ function useIsMac() {
   return mac
 }
 
-export function ShortcutHint({ className, keyLabel = 'K' }: { className?: string; keyLabel?: string }) {
+export function ShortcutHint({
+  className,
+  keyLabel = 'K',
+  shift = false,
+}: {
+  className?: string
+  keyLabel?: string
+  shift?: boolean
+}) {
   const mac = useIsMac()
   return (
     <KbdGroup className={className}>
       <Kbd>{mac ? '⌘' : 'Ctrl'}</Kbd>
+      {shift && <Kbd>{mac ? '⇧' : 'Shift'}</Kbd>}
       <Kbd>{keyLabel}</Kbd>
     </KbdGroup>
   )
