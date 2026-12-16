@@ -21,8 +21,7 @@ echo "==> Building UI"
 "$BIN/vite" build
 
 echo "==> Building AppImage"
-GSTREAMER_HELPERS_DIR="$(pkg-config --variable=pluginscannerdir gstreamer-1.0 2>/dev/null || true)" \
-  "$BIN/tauri" build --bundles appimage --config '{"build":{"beforeBuildCommand":""}}'
+"$BIN/tauri" build --bundles appimage --config '{"build":{"beforeBuildCommand":""}}'
 
 BUILT="$(ls -t "$BUNDLE_DIR"/*.AppImage | head -n1)"
 echo "==> Installing $BUILT -> $TARGET"

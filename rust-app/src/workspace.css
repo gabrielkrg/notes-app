@@ -131,7 +131,6 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 .quick-actions [data-slot='button']:hover { color: var(--foreground); background: color-mix(in srgb, var(--sidebar-foreground) 8%, transparent); }
 .quick-actions [data-slot='button'] svg { width: 14px; height: 14px; }
 
-.read-aloud-floating { right: calc(var(--shell-gap) + 12px); bottom: calc(var(--shell-bottom) + 12px); box-shadow: var(--float); }
 
 /* Settings */
 .settings-dialog { font-family: var(--font-ui); border-radius: 18px; }
