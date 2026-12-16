@@ -91,8 +91,8 @@ Open the in-app guide with **Ctrl+/** or **Keyboard shortcuts** in the sidebar. 
 | Alt+Home | Go to Dashboard |
 | Ctrl+T | New tab |
 | Ctrl+W | Close the current tab |
-| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab (Ctrl+PageDown / PageUp also work) |
-| Ctrl+1 … Ctrl+8 / Ctrl+9 | Go to that tab / the last tab |
+| Alt+1 … Alt+8 / Alt+9 | Go to that tab / the last tab |
+| Alt+PageDown / Alt+PageUp | Next / previous tab (Ctrl+Tab / Ctrl+Shift+Tab also work) |
 | [ / ] | Previous / next note while reading |
 | Ctrl+K | Open/close search; insert a link in the visual editor |
 | / | Open search while reading |

@@ -120,8 +120,10 @@ function digitKey(event: { key: string; code?: string }): number | null {
 }
 
 /**
- * Ctrl+T new tab, Ctrl+W close, Ctrl+Tab / Ctrl+PageDown next and Ctrl+Shift+Tab /
- * Ctrl+PageUp previous. Ctrl+1 to Ctrl+8 jump to that tab, Ctrl+9 to the last one.
+ * Ctrl+T new tab and Ctrl+W close. Switching uses Alt: Alt+1 to Alt+8 jump to
+ * that tab, Alt+9 to the last one, Alt+PageDown / Alt+PageUp go to the next or
+ * previous tab. Ctrl+Tab / Ctrl+Shift+Tab also step, since Alt+Tab belongs to
+ * the system's window switcher.
  */
 export function tabShortcut(event: {
   key: string
@@ -131,17 +133,22 @@ export function tabShortcut(event: {
   altKey?: boolean
   shiftKey?: boolean
 }): TabShortcut | null {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null
   const key = event.key.toLowerCase()
+  const mod = event.ctrlKey || event.metaKey
+  if (event.altKey) {
+    if (mod || event.shiftKey) return null
+    if (key === 'pagedown') return { action: 'next' }
+    if (key === 'pageup') return { action: 'prev' }
+    const n = digitKey(event)
+    if (n === 9) return { action: 'goto', index: -1 }
+    if (n !== null && n >= 1) return { action: 'goto', index: n - 1 }
+    return null
+  }
+  if (!mod) return null
   if (key === 'tab') return { action: event.shiftKey ? 'prev' : 'next' }
   if (event.shiftKey) return null
-  if (key === 'pagedown') return { action: 'next' }
-  if (key === 'pageup') return { action: 'prev' }
   if (key === 't') return { action: 'new' }
   if (key === 'w') return { action: 'close' }
-  const n = digitKey(event)
-  if (n === 9) return { action: 'goto', index: -1 }
-  if (n !== null && n >= 1) return { action: 'goto', index: n - 1 }
   return null
 }
 
