@@ -62,7 +62,6 @@ import { Separator } from '@/components/ui/separator'
 import {
   SidebarInset,
   SidebarProvider,
-  SidebarTrigger,
 } from '@/components/ui/sidebar'
 import { NoteEditor, type NoteEditorHandle } from '@/components/note-editor'
 import { CodeEditor, type CodeEditorHandle } from '@/components/code-editor'
@@ -71,8 +70,23 @@ import { FindBar } from '@/components/find-bar'
 import { HtmlPreview, type HtmlPreviewHandle } from '@/components/html-preview'
 import type { PreviewHeading } from '@/lib/html-preview.ts'
 import { rewriteHtmlPreview } from '@/lib/html-preview.ts'
-import { SearchCommand, SearchTrigger, ShortcutHint } from '@/components/search-command'
+import { SearchCommand, ShortcutHint } from '@/components/search-command'
+import { TabBar, TitleBarSidebarZone, type TabView } from '@/components/title-bar'
 import { WindowControls } from '@/components/window-controls'
+import {
+  activeTab,
+  closeTab,
+  dropTabs,
+  initialTabs,
+  mapTabRoutes,
+  openTab,
+  restoreTabs,
+  serializeTabs,
+  setActiveRoute,
+  stepTab,
+  tabShortcut,
+  type TabsState,
+} from '@/lib/tabs.ts'
 import { Kbd } from '@/components/ui/kbd'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { HighlightProvider } from '@/lib/highlight-provider.tsx'
@@ -163,6 +177,7 @@ function pendingNotePage(parent: string): NotePage {
 
 const PAGE_SHELL = 'mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8'
 const LAST_KEY = storageKey('last')
+const TABS_KEY = storageKey('tabs')
 
 function underPath(route: string, path: string) {
   return route === path || route.startsWith(`${path}/`)
@@ -200,6 +215,9 @@ export default function App() {
   const [createState, setCreateState] = useState<CreateState | null>(null)
   const [pendingNote, setPendingNote] = useState<PendingNote | null>(null)
   const [savePending, setSavePending] = useState<SavePending | null>(null)
+  const [tabState, setTabState] = useState<TabsState>(() => initialTabs(parseHash().route))
+  const tabsRef = useRef(tabState)
+  tabsRef.current = tabState
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null)
   const [editing, setEditing] = useState(false)
@@ -314,14 +332,37 @@ export default function App() {
     if (page?.route) localStorage.setItem(LAST_KEY, page.route)
   }, [page?.route])
 
-  // Once the notes have loaded, reopen the last note if the app started on the dashboard.
+  // Once the notes have loaded, reopen the tabs from last time (dropping any whose
+  // note is gone). With none saved, reopen the last note if the app started on the dashboard.
   const restoredRef = useRef(false)
   useEffect(() => {
     if (loading || loadError || restoredRef.current) return
     restoredRef.current = true
-    const next = startupRoute(route, localStorage.getItem(LAST_KEY), content.pages)
-    if (next) applyRoutes(next, split)
+    const exists = (target: string) => Boolean(pageByRoute(content.pages, target) || dirForRoute(tree, target))
+    const saved = restoreTabs(localStorage.getItem(TABS_KEY), exists)
+    if (saved) {
+      let next = saved
+      if (route) {
+        const open = saved.tabs.find((tab) => tab.route === route)
+        next = open ? { ...saved, active: open.id } : openTab(saved, route)
+      }
+      setTabState(next)
+      const target = activeTab(next).route
+      if (target !== route) applyRoutes(target, split)
+      return
+    }
+    const last = startupRoute(route, localStorage.getItem(LAST_KEY), content.pages)
+    if (last) applyRoutes(last, split)
   }, [loading, loadError, content.pages])
+
+  // The active tab follows the current route.
+  useEffect(() => {
+    setTabState((current) => setActiveRoute(current, route))
+  }, [route])
+
+  useEffect(() => {
+    if (restoredRef.current) localStorage.setItem(TABS_KEY, serializeTabs(tabState))
+  }, [tabState])
 
   useEffect(() => {
     noteRawRef.current = page?.raw || ''
@@ -337,6 +378,14 @@ export default function App() {
       if (event.defaultPrevented) return
       const navigation = navigationShortcut(event, isTypingTarget(event.target))
       const inDialog = event.target instanceof Element && event.target.closest('[role="dialog"]')
+      const tabKey = desktop ? tabShortcut(event) : null
+      if (tabKey && !inDialog) {
+        event.preventDefault()
+        if (tabKey === 'new' && !event.repeat) newTab()
+        if (tabKey === 'close' && !event.repeat) closeTabById(tabsRef.current.active)
+        if (tabKey === 'next' || tabKey === 'prev') selectTab(stepTab(tabsRef.current, tabKey === 'next' ? 1 : -1).id)
+        return
+      }
       if (navigation === 'guide' && (!inDialog || shortcutsOpen)) {
         event.preventDefault()
         if (!event.repeat) setShortcutsOpen((open) => !open)
@@ -481,6 +530,49 @@ export default function App() {
     applyRoutes(nextRoute)
   }
 
+  function updateTabs(next: TabsState) {
+    tabsRef.current = next
+    setTabState(next)
+  }
+
+  function selectTab(id: string) {
+    if (id === tabsRef.current.active) return
+    if (!confirmLeave(() => selectTabNow(id))) return
+    selectTabNow(id)
+  }
+
+  function selectTabNow(id: string) {
+    const tab = tabsRef.current.tabs.find((item) => item.id === id)
+    if (!tab) return
+    updateTabs({ ...tabsRef.current, active: id })
+    goNow(tab.route)
+  }
+
+  function newTab(nextRoute = '') {
+    if (!confirmLeave(() => newTabNow(nextRoute))) return
+    newTabNow(nextRoute)
+  }
+
+  function newTabNow(nextRoute: string) {
+    updateTabs(openTab(tabsRef.current, nextRoute))
+    goNow(nextRoute)
+  }
+
+  function closeTabById(id: string) {
+    if (id !== tabsRef.current.active) {
+      updateTabs(closeTab(tabsRef.current, id))
+      return
+    }
+    if (!confirmLeave(() => closeTabNow(id))) return
+    closeTabNow(id)
+  }
+
+  function closeTabNow(id: string) {
+    const next = closeTab(tabsRef.current, id)
+    updateTabs(next)
+    goNow(activeTab(next).route)
+  }
+
   function openSplit(nextSplit: string) {
     if (nextSplit === route) return
     applyRoutes(route, nextSplit)
@@ -612,14 +704,16 @@ function startEditing() {
     const removed = labeled.find((item) => item.root === dir)
     const gone = (target: string) =>
       Boolean(removed) && Boolean(target) && underPath(target, removed!.label)
-    const leave = roots.length <= 1 || gone(route)
+    const lastFolder = roots.length <= 1
     await window.desktop.setNotesRoots(roots.filter((root) => root !== dir))
     setEditing(false)
     setDirty(false)
     await reloadNotes()
-    const nextSplit = gone(split) ? '' : split
-    if (leave) applyRoutes('', nextSplit)
-    else if (nextSplit !== split) applyRoutes(route, nextSplit)
+    const nextTabs = dropTabs(tabsRef.current, (target) => lastFolder || gone(target))
+    updateTabs(nextTabs)
+    const nextRoute = activeTab(nextTabs).route
+    const nextSplit = lastFolder || gone(split) ? '' : split
+    if (nextRoute !== route || nextSplit !== split) applyRoutes(nextRoute, nextSplit)
   }
 
   async function handleCreated(created: CreatedNote) {
@@ -676,6 +770,17 @@ function startEditing() {
       }
       return current
     }
+    // Other tabs showing the renamed note, or anything in the renamed folder, follow it.
+    updateTabs(
+      mapTabRoutes(tabsRef.current, (tabRoute) => {
+        if (target.kind === 'note') {
+          return result.file && tabRoute === routeFor(target.file) ? routeFor(result.file) : tabRoute
+        }
+        return result.path && tabRoute && underPath(tabRoute, target.path)
+          ? `${result.path}${tabRoute.slice(target.path.length)}`
+          : tabRoute
+      }),
+    )
     const nextRoute = renamed(route, page?.file)
     const nextSplit = renamed(split, splitPage?.file)
     if (nextRoute !== route || nextSplit !== split) applyRoutes(nextRoute, nextSplit)
@@ -699,6 +804,12 @@ function startEditing() {
         if (source.kind === 'note') return currentFile === source.file ? routeFor(dest) : current
         return current && underPath(current, source.path) ? movedPath(current, source.path, dest) : current
       }
+      updateTabs(
+        mapTabRoutes(tabsRef.current, (tabRoute) => {
+          if (source.kind === 'note') return tabRoute === routeFor(source.file) ? routeFor(dest) : tabRoute
+          return tabRoute && underPath(tabRoute, source.path) ? movedPath(tabRoute, source.path, dest) : tabRoute
+        }),
+      )
       const nextRoute = moved(route, page?.file)
       const nextSplit = moved(split, splitPage?.file)
       if (nextRoute !== route || nextSplit !== split) applyRoutes(nextRoute, nextSplit)
@@ -715,16 +826,36 @@ function startEditing() {
         (folderPath && current && underPath(current, folderPath)) ||
           (deletedFile && currentFile === deletedFile),
       )
-    const shouldLeave = dropped(route, page?.file)
-
     setEditing(false)
     setDirty(false)
     await reloadNotes()
+    // Tabs showing the deleted note, or anything in the deleted folder, close.
+    const nextTabs = dropTabs(tabsRef.current, (tabRoute) =>
+      Boolean((folderPath && underPath(tabRoute, folderPath)) || (deletedFile && tabRoute === routeFor(deletedFile))),
+    )
+    updateTabs(nextTabs)
+    const nextRoute = dropped(route, page?.file) && activeTab(nextTabs).route === route ? '' : activeTab(nextTabs).route
     const nextSplit = dropped(split, splitPage?.file) ? '' : split
-    if (shouldLeave) applyRoutes('', nextSplit)
-    else if (nextSplit !== split) applyRoutes(route, nextSplit)
+    if (nextRoute !== route || nextSplit !== split) applyRoutes(nextRoute, nextSplit)
     setDeleteTarget(null)
   }
+
+  const tabViews: TabView[] = tabState.tabs.map((tab) => {
+    const isActive = tab.id === tabState.active
+    if (isActive && pendingNote) return { id: tab.id, title: 'New note', kind: 'note', dirty: Boolean(draft.trim()) }
+    if (!tab.route) return { id: tab.id, title: 'Dashboard', kind: 'dashboard' }
+    const tabPage = pageByRoute(content.pages, tab.route)
+    if (tabPage) {
+      return {
+        id: tab.id,
+        title: tabPage.navLabel || tabPage.title,
+        kind: tabPage.isIndex ? 'folder' : 'note',
+        dirty: isActive && dirty,
+      }
+    }
+    const dir = dirForRoute(tree, tab.route)
+    return { id: tab.id, title: dir?.label || tab.route.split('/').pop() || tab.route, kind: 'folder' }
+  })
 
   return (
     <ThemeProvider>
@@ -733,62 +864,15 @@ function startEditing() {
         <TooltipProvider>
         <SidebarProvider className="h-svh flex-col overflow-hidden">
           <header className="titlebar relative z-20 flex shrink-0 items-stretch border-b bg-background">
-            <div className="titlebar-inner flex min-w-0 flex-1 items-center gap-2 max-md:flex-wrap max-md:content-center max-md:gap-x-2 max-md:gap-y-0">
-              <SidebarTrigger />
-              <Breadcrumb className="min-w-0 flex-1 max-md:w-full max-md:flex-none">
-                <BreadcrumbList>
-                  <BreadcrumbItem className="hidden sm:block">
-                    {showingDashboard ? (
-                      <BreadcrumbPage>Dashboard</BreadcrumbPage>
-                    ) : (
-                      <BreadcrumbLink
-                        href="#/"
-                        onClick={(event) => {
-                          event.preventDefault()
-                          go('')
-                        }}
-                      >
-                        Dashboard
-                      </BreadcrumbLink>
-                    )}
-                  </BreadcrumbItem>
-                  {crumbs.map((crumb, index) => {
-                    const lastCrumb = index === crumbs.length - 1
-                    const href = crumb.page?.route || crumb.path
-                    return (
-                      <Fragment key={crumb.id}>
-                        <BreadcrumbSeparator className={index === 0 ? 'hidden sm:block' : undefined} />
-                        <BreadcrumbItem>
-                          {lastCrumb ? (
-                            <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
-                          ) : (
-                            <BreadcrumbLink
-                              href={`#/${href}`}
-                              onClick={(event) => {
-                                event.preventDefault()
-                                go(href)
-                              }}
-                            >
-                              {crumb.label}
-                            </BreadcrumbLink>
-                          )}
-                        </BreadcrumbItem>
-                      </Fragment>
-                    )
-                  })}
-                </BreadcrumbList>
-              </Breadcrumb>
-              <div className="workspace-toolbar-actions flex items-center gap-2">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <SearchTrigger onOpen={() => setSearchOpen(true)} />
-                </TooltipTrigger>
-                <TooltipContent>
-                  Search notes
-                  <ShortcutHint />
-                </TooltipContent>
-              </Tooltip>
-              </div>
+            <div className="titlebar-inner flex min-w-0 flex-1 items-center">
+              <TitleBarSidebarZone onSearch={() => setSearchOpen(true)} />
+              <TabBar
+                tabs={tabViews}
+                active={tabState.active}
+                onSelect={selectTab}
+                onClose={closeTabById}
+                onNew={() => newTab()}
+              />
               <WindowControls />
             </div>
           </header>
@@ -840,6 +924,7 @@ function startEditing() {
               setBookmarksOpen(true)
             }}
             onMove={desktop ? moveItem : undefined}
+            onOpenTab={(target: string) => newTab(target)}
           />
           <SidebarInset className="min-h-0 overflow-hidden">
             <div ref={splitRowRef} className="flex min-h-0 flex-1">
@@ -858,6 +943,53 @@ function startEditing() {
                     : undefined
                 }
               >
+                {!loading && !loadError && !pendingNote && crumbs.length > 0 ? (
+                  <div className="workspace-crumbs mx-auto w-full max-w-5xl px-6 pt-4 xl:max-w-6xl">
+                    <Breadcrumb>
+                      <BreadcrumbList>
+                        <BreadcrumbItem>
+                          {showingDashboard ? (
+                            <BreadcrumbPage>Dashboard</BreadcrumbPage>
+                          ) : (
+                            <BreadcrumbLink
+                              href="#/"
+                              onClick={(event) => {
+                                event.preventDefault()
+                                go('')
+                              }}
+                            >
+                              Dashboard
+                            </BreadcrumbLink>
+                          )}
+                        </BreadcrumbItem>
+                        {crumbs.map((crumb, index) => {
+                          const lastCrumb = index === crumbs.length - 1
+                          const href = crumb.page?.route || crumb.path
+                          return (
+                            <Fragment key={crumb.id}>
+                              <BreadcrumbSeparator />
+                              <BreadcrumbItem>
+                                {lastCrumb ? (
+                                  <BreadcrumbPage className="truncate">{crumb.label}</BreadcrumbPage>
+                                ) : (
+                                  <BreadcrumbLink
+                                    href={`#/${href}`}
+                                    onClick={(event) => {
+                                      event.preventDefault()
+                                      go(href)
+                                    }}
+                                  >
+                                    {crumb.label}
+                                  </BreadcrumbLink>
+                                )}
+                              </BreadcrumbItem>
+                            </Fragment>
+                          )
+                        })}
+                      </BreadcrumbList>
+                    </Breadcrumb>
+                  </div>
+                ) : null}
                 {loading ? (
                   <div className={PAGE_SHELL}>
                     <p className="text-sm text-muted-foreground">Loading notes…</p>

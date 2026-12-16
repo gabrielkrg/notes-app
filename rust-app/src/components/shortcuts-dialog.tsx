@@ -14,6 +14,9 @@ const groups = [
       ['Ctrl + Enter', 'Open a focused sidebar note or folder in the split pane.'],
       ['Esc', 'Return from the sidebar to note content, or close the current dialog.'],
       ['Alt + Home', 'Go to Dashboard.'],
+      ['Ctrl + T', 'Open a new tab on the Dashboard.'],
+      ['Ctrl + W', 'Close the current tab.'],
+      ['Ctrl + Tab / Ctrl + Shift + Tab', 'Switch to the next or previous tab. Ctrl + PageDown / PageUp also work.'],
       ['[ / ]', 'Open the previous or next note.'],
       ['Tab / Shift + Tab', 'Move forward or backward through buttons, links, and fields.'],
     ],
@@ -35,7 +38,7 @@ const groups = [
   {
     title: 'Write and preview',
     shortcuts: [
-      ['Ctrl + N', 'Create a new note in the default folder (desktop).'],
+      ['Ctrl + N', 'Start a new note in the default folder.'],
       ['E', 'Start editing a writable note, or leave editing when focus is outside a text field.'],
       ['Ctrl + S', 'Save the current note.'],
       ['Esc', 'Cancel editing; asks before discarding unsaved changes.'],

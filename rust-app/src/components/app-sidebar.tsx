@@ -3,14 +3,15 @@ import {
   Bookmark,
   ChevronRight,
   FilePen,
+  SquareArrowOutUpRight,
   FileText,
   Folder,
   CollapseAll,
   FolderMinus,
   FolderOpen,
   FolderPlus,
+  Plus,
   LayoutDashboard,
-  Paperclip,
   Pencil,
   Trash2,
 } from '@/components/icons'
@@ -27,16 +28,13 @@ import {
   ContextMenuSeparator,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
-import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
-  SidebarGroupAction,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuAction,
   SidebarMenuButton,
@@ -83,6 +81,26 @@ type TreeDrag = {
 
 const noDrag: TreeDrag = { dragProps: () => ({}), dropProps: () => ({}), overDir: null, dragging: null }
 const TreeDragContext = createContext<TreeDrag>(noDrag)
+
+/** Opens a route in a new tab; unset when tabs are not available. */
+const OpenTabContext = createContext<((route: string) => void) | undefined>(undefined)
+
+/** Middle-click opens the row in a new tab. */
+function middleClickOpens(openTab: ((route: string) => void) | undefined, route: string) {
+  if (!openTab) return {}
+  return {
+    onMouseDown(event: MouseEvent) {
+      // Stop Linux from pasting or autoscrolling on middle-click.
+      if (event.button === 1) event.preventDefault()
+    },
+    onAuxClick(event: MouseEvent) {
+      if (event.button !== 1) return
+      event.preventDefault()
+      event.stopPropagation()
+      openTab(route)
+    },
+  }
+}
 
 const HOVER_OPEN_MS = 600
 
@@ -258,6 +276,7 @@ function TreeTwist({
 }
 
 function ItemMenu({
+  onOpenTab,
   onCreate,
   onRename,
   onDelete,
@@ -271,8 +290,9 @@ function ItemMenu({
   onRemove?: () => void
   deleteLabel?: string
   children: ReactNode
+  onOpenTab?: () => void
 }) {
-  const hasMenu = onCreate || onRename || onDelete || onRemove
+  const hasMenu = onOpenTab || onCreate || onRename || onDelete || onRemove
   if (!hasMenu) return children
 
   return (
@@ -281,6 +301,13 @@ function ItemMenu({
         {children}
       </ContextMenuTrigger>
       <ContextMenuContent className="w-auto min-w-40">
+        {onOpenTab && (
+          <ContextMenuItem onSelect={onOpenTab}>
+            <SquareArrowOutUpRight />
+            Open in new tab
+          </ContextMenuItem>
+        )}
+        {onOpenTab && (onCreate || onRename || onRemove || onDelete) && <ContextMenuSeparator />}
         {onCreate && (
           <>
             <ContextMenuItem onSelect={() => onCreate('note')}>
@@ -335,6 +362,7 @@ type AppSidebarProps = {
   onRemoveRoot?: (dir: string) => void
   onOpenBookmarks?: () => void
   onMove?: (source: MoveSource, to: string) => void
+  onOpenTab?: (route: string) => void
 }
 
 export function AppSidebar({
@@ -354,6 +382,7 @@ export function AppSidebar({
   onRemoveRoot,
   onOpenBookmarks,
   onMove,
+  onOpenTab,
 }: AppSidebarProps) {
   const treeDrag = useTreeDragState(onMove, githubLabels)
   const { isMobile: sidebarIsMobile, setOpen, openMobile, setOpenMobile } = useSidebar()
@@ -448,20 +477,30 @@ export function AppSidebar({
       className={`rounded-md ${treeDrag.overDir && treeDrag.overDir === rootLabel ? 'bg-sidebar-accent/60 ring-1 ring-sidebar-ring/70' : ''}`}
       {...(rootLabel ? treeDrag.dropProps(rootLabel) : {})}
     >
-      <div className="group/folders-label relative">
-        <SidebarGroupLabel>Folders</SidebarGroupLabel>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <SidebarGroupAction
-              aria-label="Collapse folders"
-              onClick={collapseAll}
-              className="top-1.5 right-1 opacity-0 transition-opacity group-hover/folders-label:opacity-100 group-focus-within/folders-label:opacity-100 focus-visible:opacity-100"
+      <div className="group/folders-label flex items-center gap-0.5 pr-1">
+        <SidebarGroupLabel className="flex-1">Folders</SidebarGroupLabel>
+        <FolderLabelAction label="Collapse folders" onClick={collapseAll} className="opacity-0 group-hover/folders-label:opacity-100 group-focus-within/folders-label:opacity-100 focus-visible:opacity-100">
+          <CollapseAll />
+        </FolderLabelAction>
+        {canCreate ? (
+          <>
+            <FolderLabelAction
+              label="New folder"
+              disabled={!canCreateAtRoot}
+              onClick={() => onCreate?.({ kind: 'folder', parent: '' })}
             >
-              <CollapseAll />
-            </SidebarGroupAction>
-          </TooltipTrigger>
-          <TooltipContent>Collapse folders</TooltipContent>
-        </Tooltip>
+              <FolderPlus />
+            </FolderLabelAction>
+            <FolderLabelAction
+              label="New note"
+              shortcut="N"
+              disabled={!canCreateAtRoot}
+              onClick={() => onCreate?.({ kind: 'note', parent: '' })}
+            >
+              <Plus />
+            </FolderLabelAction>
+          </>
+        ) : null}
       </div>
       <SidebarGroupContent>
         <SidebarMenu className="gap-0.5">
@@ -493,46 +532,9 @@ export function AppSidebar({
   return (
     <FolderCollapseContext.Provider value={{ token, collapseAll }}>
     <TreeDragContext.Provider value={treeDrag}>
+    <OpenTabContext.Provider value={onOpenTab}>
     <Sidebar variant="inset" collapsible="offcanvas" side={sidebarIsMobile ? 'right' : 'left'}>
       <nav ref={menuRef} aria-label="Main menu" className="contents" onKeyDown={onMenuKey}>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip="Dashboard"
-              className="hover:bg-transparent hover:text-sidebar-foreground active:bg-transparent active:text-sidebar-foreground data-[active=true]:bg-transparent"
-              onClick={() => onGo('')}
-            >
-              <span className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground [&_svg]:size-[80%]!">
-                <Paperclip strokeWidth={2.25} />
-              </span>
-              <span className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                <span className="sidebar-brand-name truncate">Notes</span>
-                <span className="truncate text-xs text-muted-foreground">Personal notes</span>
-              </span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-        {canCreate ? (
-          <div className="flex items-center gap-2 px-2 pb-1 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0">
-            <CreateRootButton
-              label="New note"
-              disabled={!canCreateAtRoot}
-              onClick={() => onCreate?.({ kind: 'note', parent: '' })}
-            >
-              <FilePen />
-            </CreateRootButton>
-            <CreateRootButton
-              label="New folder"
-              disabled={!canCreateAtRoot}
-              onClick={() => onCreate?.({ kind: 'folder', parent: '' })}
-            >
-              <FolderPlus />
-            </CreateRootButton>
-          </div>
-        ) : null}
-      </SidebarHeader>
 
       <SidebarContent>
         <SidebarGroup>
@@ -569,6 +571,7 @@ export function AppSidebar({
       <SidebarRail />
       </nav>
     </Sidebar>
+    </OpenTabContext.Provider>
     </TreeDragContext.Provider>
     </FolderCollapseContext.Provider>
   )
@@ -650,50 +653,44 @@ function BookmarksMenu({
   )
 }
 
-function CreateRootButton({
+function FolderLabelAction({
   label,
-  disabled,
   onClick,
+  disabled = false,
   shortcut,
+  className,
   children,
 }: {
   label: string
-  disabled: boolean
   onClick: () => void
+  disabled?: boolean
   shortcut?: string
+  className?: string
   children: ReactNode
 }) {
   const button = (
-    <Button
+    <button
       type="button"
-      variant="outline"
-      size="icon"
       aria-label={label}
       disabled={disabled}
-      className="cursor-pointer text-sidebar-foreground hover:text-sidebar-foreground"
+      className={`folder-label-action ${className || ''}`}
       onClick={(event) => {
         event.stopPropagation()
         onClick()
       }}
     >
       {children}
-    </Button>
+    </button>
   )
-
   return (
     <Tooltip>
       <TooltipTrigger asChild>
+        {/* A disabled button gets no pointer events, so the span carries the tooltip. */}
         {disabled ? <span className="inline-flex">{button}</span> : button}
       </TooltipTrigger>
       <TooltipContent>
-        {disabled ? (
-          'Set a default notes folder in Settings'
-        ) : (
-          <>
-            {label}
-            {shortcut ? <ShortcutHint keyLabel={shortcut} /> : null}
-          </>
-        )}
+        {disabled ? 'Set a default notes folder in Settings' : label}
+        {!disabled && shortcut ? <ShortcutHint keyLabel={shortcut} /> : null}
       </TooltipContent>
     </Tooltip>
   )
@@ -823,6 +820,7 @@ function FolderNode({
   const { isMobile, setOpenMobile } = useSidebar()
   const itemRef = useCenterActive(active)
   const drag = useContext(TreeDragContext)
+  const openTab = useContext(OpenTabContext)
   const dropTarget = drag.overDir === node.path
 
   function handleOpenChange(next: boolean) {
@@ -908,6 +906,7 @@ function FolderNode({
     <Collapsible asChild open={open} onOpenChange={handleOpenChange}>
       <SidebarMenuItem ref={itemRef} className="group/collapsible">
         <ItemMenu
+          onOpenTab={openTab ? () => openTab(hrefForNode(node)) : undefined}
           onCreate={
             canCreate && !githubLocked ? (kind: NoteKind) => onCreate?.({ kind, parent: node.path }) : undefined
           }
@@ -943,6 +942,7 @@ function FolderNode({
           >
             <CollapsibleTrigger
               onClick={handleTriggerClick}
+              {...middleClickOpens(openTab, hrefForNode(node))}
               data-drop-target={dropTarget || undefined}
               data-dragging={drag.dragging === node.path || undefined}
               {...drag.dragProps(attachedRoot || isGithubRoot ? null : { kind: 'folder', path: node.path })}
@@ -993,6 +993,7 @@ function PageLink({
   const { isMobile, setOpenMobile } = useSidebar()
   const itemRef = useCenterActive(active)
   const drag = useContext(TreeDragContext)
+  const openTab = useContext(OpenTabContext)
 
   const goToNote = (event: MouseEvent) => {
     event.preventDefault()
@@ -1007,6 +1008,7 @@ function PageLink({
   return (
     <SidebarMenuItem ref={itemRef}>
       <ItemMenu
+        onOpenTab={openTab ? () => openTab(page.route) : undefined}
         onRename={
           onRename && !page.readonly
             ? () => onRename({ kind: 'note', name: node.label, file: page.file })
@@ -1028,6 +1030,7 @@ function PageLink({
           <a
             href={`#/${page.route}`}
             onClick={goToNote}
+            {...middleClickOpens(openTab, page.route)}
             data-dragging={drag.dragging === page.file || undefined}
             {...drag.dragProps(page.readonly ? null : { kind: 'note', file: page.file })}
             {...drag.dropProps(parentPath(page.file))}

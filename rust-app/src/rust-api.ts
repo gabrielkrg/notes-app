@@ -75,13 +75,13 @@ export async function installRustApi(): Promise<void> {
   document.addEventListener('mousedown', (event) => {
     if (event.button !== 0 || event.detail > 1) return
     const element = event.target instanceof Element ? event.target : null
-    if (element?.closest('.titlebar') && !element.closest('button,a,input,[role="button"],[role="combobox"]')) {
+    if (element?.closest('.titlebar') && !element.closest('button,a,input,[role="button"],[role="combobox"],[data-tab]')) {
       void tauri.window.getCurrentWindow().startDragging()
     }
   })
   document.addEventListener('dblclick', (event) => {
     const element = event.target instanceof Element ? event.target : null
-    if (element?.closest('.titlebar') && !element.closest('button,a,input,[role="button"],[role="combobox"]')) {
+    if (element?.closest('.titlebar') && !element.closest('button,a,input,[role="button"],[role="combobox"],[data-tab]')) {
       void api.toggleMaximizeWindow()
     }
   })

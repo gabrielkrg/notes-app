@@ -18,7 +18,7 @@ npm run desktop
 - **Open file** — pick an app from the system Open with dialog.
 - **Highlights** — select a phrase to highlight it or attach a note. Stored in the app, not in the file.
 - **Theme** — light / dark.
-- **Last note** — the app reopens the note you had open last.
+- **Tabs** — open several notes at once in tabs along the top. Middle-click a note or folder in the sidebar (or right-click → Open in new tab) to open it in a new tab; middle-click a tab to close it. Open tabs come back when the app restarts.
 - Edit and save notes in the app.
 - New note / new folder from the sidebar (right-click). A new note (sidebar or `Ctrl+N`) opens as an unsaved draft; Save asks for its name and whether it is Markdown or Text. Leaving a draft with text in it asks the same, with a Discard option.
 - Delete a note or folder.
@@ -89,6 +89,9 @@ Open the in-app guide with **Ctrl+/** or **Keyboard shortcuts** in the sidebar. 
 | Tab / Shift+Tab | Move forward or backward through controls and fields |
 | Ctrl+B | Show/hide sidebar; bold in the visual editor |
 | Alt+Home | Go to Dashboard |
+| Ctrl+T | New tab |
+| Ctrl+W | Close the current tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab (Ctrl+PageDown / PageUp also work) |
 | [ / ] | Previous / next note while reading |
 | Ctrl+K | Open/close search; insert a link in the visual editor |
 | / | Open search while reading |

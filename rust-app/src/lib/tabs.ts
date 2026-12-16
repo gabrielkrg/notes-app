@@ -1,0 +1,128 @@
+// Open tabs in the title bar. Each tab holds the route it shows ('' is the
+// dashboard); the active tab's route is the app's current route.
+
+export type Tab = { id: string; route: string }
+export type TabsState = { tabs: Tab[]; active: string }
+
+let counter = 0
+export function newTabId(): string {
+  counter += 1
+  return `tab-${Date.now().toString(36)}-${counter}`
+}
+
+export function initialTabs(route = ''): TabsState {
+  const tab = { id: newTabId(), route }
+  return { tabs: [tab], active: tab.id }
+}
+
+export function activeTab(state: TabsState): Tab {
+  return state.tabs.find((tab) => tab.id === state.active) || state.tabs[0]
+}
+
+/** Point the active tab at `route`. */
+export function setActiveRoute(state: TabsState, route: string): TabsState {
+  const current = activeTab(state)
+  if (!current || current.route === route) return state
+  return { ...state, tabs: state.tabs.map((tab) => (tab.id === current.id ? { ...tab, route } : tab)) }
+}
+
+/** Open `route` in a new tab right after the active one and make it active. */
+export function openTab(state: TabsState, route: string, id = newTabId()): TabsState {
+  const at = state.tabs.findIndex((tab) => tab.id === state.active)
+  const tabs = [...state.tabs]
+  tabs.splice(at < 0 ? tabs.length : at + 1, 0, { id, route })
+  return { tabs, active: id }
+}
+
+/**
+ * Close a tab. Closing the active tab activates its right neighbour (or the left
+ * one at the end). The last tab never closes; it goes back to the dashboard.
+ */
+export function closeTab(state: TabsState, id: string): TabsState {
+  const at = state.tabs.findIndex((tab) => tab.id === id)
+  if (at < 0) return state
+  if (state.tabs.length === 1) return { tabs: [{ ...state.tabs[0], route: '' }], active: state.tabs[0].id }
+  const tabs = state.tabs.filter((tab) => tab.id !== id)
+  if (state.active !== id) return { ...state, tabs }
+  return { tabs, active: tabs[Math.min(at, tabs.length - 1)].id }
+}
+
+/** The tab `step` places from the active one, wrapping around. */
+export function stepTab(state: TabsState, step: number): Tab {
+  const at = Math.max(0, state.tabs.findIndex((tab) => tab.id === state.active))
+  const n = state.tabs.length
+  return state.tabs[(((at + step) % n) + n) % n]
+}
+
+/** Rewrite every tab's route, e.g. after a note or folder is renamed or moved. */
+export function mapTabRoutes(state: TabsState, fn: (route: string) => string): TabsState {
+  let changed = false
+  const tabs = state.tabs.map((tab) => {
+    const route = fn(tab.route)
+    if (route === tab.route) return tab
+    changed = true
+    return { ...tab, route }
+  })
+  return changed ? { ...state, tabs } : state
+}
+
+/** Close every tab whose route matches, e.g. after the note it shows is deleted. */
+export function dropTabs(state: TabsState, gone: (route: string) => boolean): TabsState {
+  let next = state
+  for (const tab of state.tabs) {
+    if (tab.route && gone(tab.route)) next = closeTab(next, tab.id)
+  }
+  return next
+}
+
+export function serializeTabs(state: TabsState): string {
+  const at = Math.max(0, state.tabs.findIndex((tab) => tab.id === state.active))
+  return JSON.stringify({ routes: state.tabs.map((tab) => tab.route), active: at })
+}
+
+/**
+ * Tabs saved by serializeTabs, keeping only routes `exists` accepts ('' always
+ * is). Null when nothing usable was saved.
+ */
+export function restoreTabs(raw: string | null, exists: (route: string) => boolean): TabsState | null {
+  if (!raw) return null
+  let saved: unknown
+  try {
+    saved = JSON.parse(raw)
+  } catch {
+    return null
+  }
+  const data = saved as { routes?: unknown; active?: unknown }
+  if (!data || !Array.isArray(data.routes)) return null
+  const activeAt = typeof data.active === 'number' ? data.active : 0
+  const kept = data.routes
+    .map((route, index) => ({ route, index }))
+    .filter((item): item is { route: string; index: number } => typeof item.route === 'string')
+    .filter((item) => item.route === '' || exists(item.route))
+  if (!kept.length) return null
+  const tabs = kept.map((item) => ({ id: newTabId(), route: item.route }))
+  const pick = kept.findIndex((item) => item.index >= activeAt)
+  const active = tabs[pick < 0 ? tabs.length - 1 : pick].id
+  return { tabs, active }
+}
+
+export type TabShortcut = 'new' | 'close' | 'next' | 'prev'
+
+/** Ctrl+T new tab, Ctrl+W close, Ctrl+Tab / Ctrl+PageDown next, with Shift or PageUp previous. */
+export function tabShortcut(event: {
+  key: string
+  ctrlKey?: boolean
+  metaKey?: boolean
+  altKey?: boolean
+  shiftKey?: boolean
+}): TabShortcut | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null
+  const key = event.key.toLowerCase()
+  if (key === 'tab') return event.shiftKey ? 'prev' : 'next'
+  if (event.shiftKey) return null
+  if (key === 'pagedown') return 'next'
+  if (key === 'pageup') return 'prev'
+  if (key === 't') return 'new'
+  if (key === 'w') return 'close'
+  return null
+}

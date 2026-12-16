@@ -41,6 +41,7 @@ import {
   Maximize02Icon,
   Minimize02Icon,
   MinusSignIcon,
+  PlusSignIcon,
   Moon02Icon,
   MoreHorizontalIcon as MoreHorizontalSvg,
   PaintBoardIcon,
@@ -108,6 +109,7 @@ export const ListOrdered = icon(LeftToRightListNumberIcon, 'ListOrdered')
 export const Maximize2 = icon(Maximize02Icon, 'Maximize2')
 export const Minimize2 = icon(Minimize02Icon, 'Minimize2')
 export const Minus = icon(MinusSignIcon, 'Minus')
+export const Plus = icon(PlusSignIcon, 'Plus')
 export const Monitor = icon(ComputerIcon, 'Monitor')
 export const Moon = icon(Moon02Icon, 'Moon')
 export const MoreHorizontalIcon = icon(MoreHorizontalSvg, 'MoreHorizontalIcon')

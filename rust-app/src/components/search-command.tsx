@@ -64,7 +64,7 @@ export function SearchTrigger({ onOpen, className }: { onOpen: () => void; class
       className={cn("workspace-search", className)}
     >
       <Search />
-      <span>Search notes…</span>
+      <span>Search…</span>
       <ShortcutHint />
     </Button>
   )
