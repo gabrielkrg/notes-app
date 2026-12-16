@@ -188,10 +188,13 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 @media (min-width: 768px) { [data-slot='sidebar'][data-state='collapsed'] ~ [data-slot='sidebar-inset'] { margin-left: var(--shell-gap) !important; } }
 
 /* Boxed layout: content fills the window edge to edge. Hairlines run the full width and
-   height and meet: under the title bar, down the sidebar's edge, and above the dock strip. */
-[data-layout='boxed'] .titlebar { border-bottom: 1px solid var(--border) !important; }
-[data-layout='boxed'] [data-slot='sidebar-inset'] { margin: 0 0 var(--shell-bottom) !important; border-radius: 0 !important; border-width: 0 0 1px; box-shadow: none !important; }
-[data-layout='boxed'] [data-slot='sidebar-container'] { top: 3rem; bottom: var(--shell-bottom); height: calc(100svh - 3rem - var(--shell-bottom)); border-right: 1px solid var(--border) !important; border-bottom: 1px solid var(--border) !important; }
+   height and meet: under the title bar, down the sidebar's edge, and above the dock strip.
+   --border alone nearly vanishes where the sidebar meets the dock strip (same ground), so the
+   lines mix in more foreground. */
+[data-layout='boxed'] { --boxed-line: color-mix(in oklch, var(--foreground) 24%, transparent); }
+[data-layout='boxed'] .titlebar { border-bottom: 1px solid var(--boxed-line) !important; }
+[data-layout='boxed'] [data-slot='sidebar-inset'] { margin: 0 0 var(--shell-bottom) !important; border-radius: 0 !important; border-width: 0 0 1px; border-color: var(--boxed-line); box-shadow: none !important; }
+[data-layout='boxed'] [data-slot='sidebar-container'] { top: 3rem; bottom: var(--shell-bottom); height: calc(100svh - 3rem - var(--shell-bottom)); border-right: 1px solid var(--boxed-line) !important; border-bottom: 1px solid var(--boxed-line) !important; }
 @media (min-width: 768px) { [data-layout='boxed'] [data-slot='sidebar'][data-state='collapsed'] ~ [data-slot='sidebar-inset'] { margin-left: 0 !important; } }
 
 /* Small actions beside the Folders heading (collapse, new folder, new note). */
