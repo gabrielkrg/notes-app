@@ -24,15 +24,17 @@ function lineLeft(className: string) {
 }
 
 describe('sidebar tree indent', () => {
-  it('keeps each nested level at least 2rem deeper so files sit inside their folder', () => {
+  it('indents every nested level by the same 24px step', () => {
     assert.equal(depthPad(0), undefined)
-    assert.ok(padUnits(depthPad(2)) - padUnits(depthPad(1)) >= 8)
-    assert.ok(padUnits(depthPad(3)) - padUnits(depthPad(2)) >= 8)
+    for (const depth of [1, 2, 3, 4]) {
+      assert.equal(padUnits(depthPad(depth)) - padUnits(depthPad(depth - 1)), 6)
+    }
   })
 
-  it('moves the tree guide line with each nested folder', () => {
-    assert.ok(lineLeft(treeLine(1)) - lineLeft(treeLine(0)) >= 8)
-    assert.ok(lineLeft(treeLine(2)) - lineLeft(treeLine(1)) >= 8)
+  it('runs each guide line under the parent row icon', () => {
+    for (const depth of [0, 1, 2, 3]) {
+      assert.equal(lineLeft(treeLine(depth)), padUnits(depthPad(depth)) + 2)
+    }
   })
 })
 

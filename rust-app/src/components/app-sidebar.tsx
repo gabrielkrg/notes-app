@@ -1,7 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   Bookmark,
-  ChevronRight,
   FilePen,
   SquareArrowOutUpRight,
   FileText,
@@ -13,6 +12,7 @@ import {
   Plus,
   LayoutDashboard,
   Pencil,
+  Search,
   Trash2,
 } from '@/components/icons'
 
@@ -36,12 +36,8 @@ import {
   SidebarGroupContent,
   SidebarGroupLabel,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
@@ -242,37 +238,6 @@ function useCenterActive(active: boolean) {
 
 function stopMenuBubble(event: { stopPropagation(): void }) {
   event.stopPropagation()
-}
-
-function TreeTwist({
-  open = false,
-  expandable,
-  onToggle,
-}: {
-  open?: boolean
-  expandable: boolean
-  onToggle?: (event: MouseEvent) => void
-}) {
-  if (!expandable) {
-    return <span className="size-4 shrink-0 group-data-[collapsible=icon]:hidden" aria-hidden />
-  }
-
-  const chevron = (
-    <ChevronRight
-      className={`shrink-0 transition-transform duration-200 group-data-[collapsible=icon]:hidden ${open ? 'rotate-90' : ''}`}
-    />
-  )
-
-  if (!onToggle) return chevron
-
-  return (
-    <span
-      className="-m-1 flex shrink-0 items-center p-1 group-data-[collapsible=icon]:hidden"
-      onClick={onToggle}
-    >
-      {chevron}
-    </span>
-  )
 }
 
 function ItemMenu({
@@ -596,37 +561,34 @@ function BookmarksMenu({
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <SidebarMenuItem>
-        <SidebarMenuButton
-          tooltip={{
-            children: (
-              <>
-                Bookmarks
-                <ShortcutHint shift keyLabel="B" />
-              </>
-            ),
-          }}
-          onClick={onOpenSearch}
-        >
-          <Bookmark />
-          <span>Bookmarks</span>
-        </SidebarMenuButton>
         <CollapsibleTrigger asChild>
-          <SidebarMenuAction
-            aria-label={open ? 'Hide bookmarks' : 'Show bookmarks'}
-            className="data-[state=open]:rotate-90"
+          <SidebarMenuButton
+            tooltip={{
+              children: (
+                <>
+                  Bookmarks
+                  <ShortcutHint shift keyLabel="B" />
+                </>
+              ),
+            }}
           >
-            <ChevronRight />
-          </SidebarMenuAction>
+            <Bookmark />
+            <span>Bookmarks</span>
+            {items.length ? <span className="nav-count ml-auto">{items.length}</span> : null}
+          </SidebarMenuButton>
         </CollapsibleTrigger>
-        <CollapsibleContent>
-          <SidebarMenuSub>
-            {items.length ? (
-              items.map((entry) => (
-                <SidebarMenuSubItem key={entry.file}>
-                  <SidebarMenuSubButton
+        <CollapsibleContent className={treeLine(0)}>
+          <SidebarMenu className="mt-0.5 gap-0.5 group-data-[collapsible=icon]:hidden">
+            {items.map((entry) => (
+              <SidebarMenuItem key={entry.file}>
+                <SidebarMenuButton
+                  asChild
+                  isActive={!!entry.route && entry.route === route}
+                  className={depthPad(1)}
+                >
+                  <a
                     href={entry.route ? `#/${entry.route}` : undefined}
                     aria-disabled={!entry.route}
-                    isActive={!!entry.route && entry.route === route}
                     onClick={(event: MouseEvent) => {
                       event.preventDefault()
                       if (!entry.route) return
@@ -639,14 +601,22 @@ function BookmarksMenu({
                     }}
                   >
                     <FileText />
-                    <span>{entry.title}</span>
-                  </SidebarMenuSubButton>
-                </SidebarMenuSubItem>
-              ))
+                    <span className="min-w-0 truncate">{entry.title}</span>
+                  </a>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))}
+            {items.length ? (
+              <SidebarMenuItem>
+                <SidebarMenuButton className={`${depthPad(1)} text-muted-foreground`} onClick={onOpenSearch}>
+                  <Search />
+                  <span>Search bookmarks</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             ) : (
-              <li className="px-2 py-1.5 text-xs text-muted-foreground">No bookmarks yet</li>
+              <li className={`${depthPad(1)} py-1.5 text-xs text-muted-foreground`}>No bookmarks yet</li>
             )}
-          </SidebarMenuSub>
+          </SidebarMenu>
         </CollapsibleContent>
       </SidebarMenuItem>
     </Collapsible>
@@ -829,43 +799,19 @@ function FolderNode({
     if (change.go) onGo(change.go)
   }
 
-  // On mobile the twist and the folder name do different things: the twist only
-  // expands/collapses the tree, the name navigates and dismisses the drawer.
-  function handleTwist(event: MouseEvent) {
-    event.preventDefault()
-    event.stopPropagation()
-    onOpenChange(!open)
-  }
-
-  // Ctrl/Cmd-click sends the folder's page to the split pane and leaves the
-  // twist alone; preventDefault keeps the Collapsible from toggling.
+  // A click opens or closes the folder. Ctrl/Cmd-click sends the folder's page to
+  // the split pane instead; preventDefault keeps the Collapsible from toggling.
   function handleTriggerClick(event: MouseEvent) {
     if (onOpenSplit && wantsSplit(event)) {
       event.preventDefault()
       event.stopPropagation()
       onOpenSplit(hrefForNode(node))
-      return
     }
-    if (isMobile) handleName(event)
-  }
-
-  function handleName(event: MouseEvent) {
-    event.preventDefault()
-    event.stopPropagation()
-    const href = hrefForNode(node)
-    onOpenChange(true)
-    if (href !== route) onGo(href)
-    setOpenMobile(false)
   }
 
   const fileCount = countTopicPages(node)
   const label = (
     <>
-      <TreeTwist
-        open={open}
-        expandable={children.length > 0}
-        onToggle={isMobile && children.length > 0 ? handleTwist : undefined}
-      />
       <Icon />
       <span className="min-w-0 truncate group-data-[collapsible=icon]:hidden">{node.label}</span>
       {isGithubRoot && (
@@ -981,7 +927,6 @@ function PageLink({
   const active = route === page.route
   const label = (
     <>
-      <TreeTwist expandable={false} />
       <FileText />
       <span className="min-w-0 truncate">{node.label}</span>
       {bookmarks.includes(page.file) && (
