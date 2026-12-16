@@ -1152,7 +1152,6 @@ function startEditing() {
           <QuickActions
             refreshing={refreshing}
             onReload={() => void refreshFolders()}
-            onOpenShortcuts={() => openSettings('shortcuts')}
             onOpenSettings={() => openSettings('theme')}
           />
           <SearchCommand

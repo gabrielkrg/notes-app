@@ -28,7 +28,7 @@ npm run desktop
 
 ## Keyboard navigation
 
-Open the shortcut list with **Ctrl+/**, the keyboard button in the bottom-right dock, or **Settings → Shortcuts**. It describes every app shortcut. On macOS, use **⌘** instead of **Ctrl**. Plain-letter shortcuts do not run while typing.
+Open the shortcut list with **Ctrl+/** or **Settings → Shortcuts**. It describes every app shortcut. On macOS, use **⌘** instead of **Ctrl**. Plain-letter shortcuts do not run while typing.
 
 | Shortcut | Action |
 |---|---|

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Keyboard, RefreshCw, Settings } from '@/components/icons'
+import { RefreshCw, Settings } from '@/components/icons'
 
 import { Button } from '@/components/ui/button'
 import { Kbd } from '@/components/ui/kbd'
@@ -30,19 +30,15 @@ function DockButton({ label, hint, shortcut, disabled, onClick, children }: {
 }
 
 /** Floating utility dock: actions used occasionally, kept out of the toolbar and menu. */
-export function QuickActions({ refreshing, onReload, onOpenShortcuts, onOpenSettings }: {
+export function QuickActions({ refreshing, onReload, onOpenSettings }: {
   refreshing: boolean
   onReload: () => void
-  onOpenShortcuts: () => void
   onOpenSettings: () => void
 }) {
   return (
     <div role="toolbar" aria-label="Quick actions" className="quick-actions">
       <DockButton label="Reload folders" hint={<Kbd>F5</Kbd>} shortcut="F5" disabled={refreshing} onClick={onReload}>
         <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
-      </DockButton>
-      <DockButton label="Keyboard shortcuts" hint={<Kbd>?</Kbd>} shortcut="?" onClick={onOpenShortcuts}>
-        <Keyboard />
       </DockButton>
       <DockButton label="Settings" hint={<ShortcutHint keyLabel="," />} onClick={onOpenSettings}>
         <Settings />
