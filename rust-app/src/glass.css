@@ -14,8 +14,8 @@
     radial-gradient(60% 50% at 18% 0%, rgb(255 255 255 / .95), transparent 70%),
     radial-gradient(45% 40% at 88% 100%, rgb(255 255 255 / .6), transparent 70%),
     linear-gradient(118deg,
-      transparent 22%, rgb(255 255 255 / .55) 30%, transparent 38%,
-      transparent 58%, rgb(255 255 255 / .35) 64%, transparent 70%),
+      transparent 22%, rgb(255 255 255 / .28) 30%, transparent 38%,
+      transparent 58%, rgb(255 255 255 / .18) 64%, transparent 70%),
     linear-gradient(160deg, #c9d1db 0%, #aeb9c6 45%, #c4ccd6 70%, #9eaab8 100%);
   /* The shell (title bar, menu) is a thin veil; panels are thicker frost. */
   --sidebar: color-mix(in oklab, #ffffff 18%, transparent);
@@ -40,8 +40,8 @@
     radial-gradient(60% 50% at 18% 0%, rgb(205 218 232 / .22), transparent 70%),
     radial-gradient(45% 40% at 88% 100%, rgb(205 218 232 / .12), transparent 70%),
     linear-gradient(118deg,
-      transparent 22%, rgb(220 230 242 / .1) 30%, transparent 38%,
-      transparent 58%, rgb(220 230 242 / .07) 64%, transparent 70%),
+      transparent 22%, rgb(220 230 242 / .05) 30%, transparent 38%,
+      transparent 58%, rgb(220 230 242 / .035) 64%, transparent 70%),
     linear-gradient(160deg, #2a3038 0%, #1b2027 45%, #252b33 70%, #14181d 100%);
   --sidebar: color-mix(in oklab, #0d0d10 34%, transparent);
   --glass-panel: color-mix(in oklab, #141417 60%, transparent);
