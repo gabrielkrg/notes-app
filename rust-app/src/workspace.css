@@ -19,12 +19,15 @@ button:focus-visible, a:focus-visible, select:focus-visible { outline: 2px solid
 /* Shell: toolbar and menu share one tinted ground; content floats on it as a panel. */
 [data-slot='sidebar-wrapper'] { background: var(--sidebar); }
 .titlebar { --titlebar-height: 3rem; background: var(--sidebar); border-bottom: 0 !important; }
-.titlebar-inner { gap: 6px; padding-left: env(titlebar-area-x, 0px); padding-right: var(--shell-gap); }
+/* `.titlebar` in front outranks the base title bar padding in styles.css. */
+.titlebar .titlebar-inner { gap: 6px; padding-left: env(titlebar-area-x, 0px); padding-right: var(--shell-gap); }
 .titlebar [data-slot='sidebar-trigger'] { border-radius: 8px; flex-shrink: 0; }
 
-/* Left end of the title bar: lines up with the open sidebar (search + toggle). */
-.titlebar-zone { height: 100%; padding: 0 4px 0 10px; }
-.titlebar-zone.is-wide { width: var(--sidebar-width); padding-right: 10px; }
+/* Left end of the title bar: as wide as the open sidebar, inset like its menu rows
+   (8px sidebar inset + 10px group padding), so search starts where the rows start
+   and the toggle ends where they end. */
+.titlebar-zone { --menu-inset: 18px; height: 100%; padding: 0 4px 0 var(--shell-gap); }
+.titlebar-zone.is-wide { box-sizing: border-box; width: var(--sidebar-width); padding-inline: var(--menu-inset); }
 .workspace-search.is-sidebar[data-slot='button'] { width: auto; flex: 1; min-width: 0; }
 .workspace-search > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspace-search.is-compact[data-slot='button'] { width: 30px; padding: 0; justify-content: center; background: transparent; border-color: transparent; box-shadow: none; }
