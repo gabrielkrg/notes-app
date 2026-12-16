@@ -23,6 +23,7 @@ export {
   flattenPages,
   neighbors,
   pageByRoute,
+  startupRoute,
   parseFrontmatter,
   formatRouteHash,
   parseRouteHash,

@@ -128,6 +128,7 @@ import {
   routeFor,
   sectionForRoute,
   setHash,
+  startupRoute,
   type Content,
   type NavDirNode,
   type NavNode,
@@ -280,9 +281,22 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (route) localStorage.setItem(LAST_KEY, route)
     contentRef.current?.scrollTo(0, 0)
   }, [route])
+
+  // Remember the last note opened (not folders or the dashboard), to reopen it next time.
+  useEffect(() => {
+    if (page?.route) localStorage.setItem(LAST_KEY, page.route)
+  }, [page?.route])
+
+  // Once the notes have loaded, reopen the last note if the app started on the dashboard.
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (loading || loadError || restoredRef.current) return
+    restoredRef.current = true
+    const next = startupRoute(route, localStorage.getItem(LAST_KEY), content.pages)
+    if (next) applyRoutes(next, split)
+  }, [loading, loadError, content.pages])
 
   useEffect(() => {
     noteRawRef.current = page?.raw || ''

@@ -11,6 +11,7 @@ import {
   overviewNodes,
   parseRouteHash,
   pageByRoute,
+  startupRoute,
   resolveMdHref,
   routeFor,
 } from './content-core.ts'
@@ -496,5 +497,22 @@ describe('formatRouteHash', () => {
     for (const [route, split] of cases) {
       assert.deepEqual(parseRouteHash(formatRouteHash(route, split)), { route, split })
     }
+  })
+})
+
+describe('startupRoute', () => {
+  const { pages } = buildContent({ 'php/arrays.md': '# Arrays\n' })
+
+  it('reopens the last note when the app starts on the dashboard', () => {
+    assert.equal(startupRoute('', 'php/arrays', pages), 'php/arrays')
+  })
+
+  it('keeps a route the address already names', () => {
+    assert.equal(startupRoute('php/oop', 'php/arrays', pages), '')
+  })
+
+  it('stays on the dashboard when the last note is gone or unknown', () => {
+    assert.equal(startupRoute('', 'php/missing', pages), '')
+    assert.equal(startupRoute('', null, pages), '')
   })
 })

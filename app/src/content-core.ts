@@ -356,6 +356,13 @@ export function buildContent(rawPages: Record<string, string> = {}, options: Bui
 
 const ROUTE_EXT_ORDER = ['md', 'txt', 'html', 'css', 'js'] as const
 
+// The route to open at startup: the last opened note, when the app starts on the
+// dashboard and that note still exists. Empty to stay where the address says.
+export function startupRoute(current: string, last: string | null, pages: Pages): string {
+  if (current || !last) return ''
+  return pageByRoute(pages, last) ? last : ''
+}
+
 export function pageByRoute(pages: Pages, route: string): NotePage | null {
   if (!route) return null
   const matches = Object.values(pages).filter((page) => page.route === route)
