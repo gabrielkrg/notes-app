@@ -25,6 +25,7 @@ import {
 import type { GithubRemote } from '@/lib/github-notes.ts'
 import { FontSizePicker, TypefacePicker } from '@/components/appearance-controls.tsx'
 import { useAppearance } from '@/lib/appearance-provider.tsx'
+import { STYLES, type AppStyle } from '@/lib/appearance.ts'
 import { HIGHLIGHT_COLORS } from '@/lib/highlight.ts'
 import { useHighlight } from '@/lib/highlight-provider.tsx'
 import { useTheme, type Theme } from '@/lib/theme'
@@ -45,6 +46,9 @@ const SECTIONS: {
     keywords: [
       'appearance',
       'theme',
+      'style',
+      'glass',
+      'classic',
       'highlight',
       'color',
       'dark',
@@ -369,7 +373,7 @@ export function SettingsDialog({
 
 function GeneralPane({ reading = false }: { reading?: boolean }) {
   const { theme, setTheme } = useTheme()
-  const { showToc, setShowToc } = useAppearance()
+  const { showToc, setShowToc, style, setStyle } = useAppearance()
   const { highlight, setHighlight } = useHighlight()
 
   return (
@@ -401,6 +405,24 @@ function GeneralPane({ reading = false }: { reading?: boolean }) {
                 </ToggleGroupItem>
               )
             })}
+          </ToggleGroup>
+        </PreferenceRow>}
+
+        {!reading && <PreferenceRow label="Style">
+          <ToggleGroup
+            type="single"
+            size="sm"
+            spacing={0}
+            aria-label="Style"
+            value={style}
+            onValueChange={(value) => value && setStyle(value as AppStyle)}
+            className="segmented"
+          >
+            {STYLES.map((option) => (
+              <ToggleGroupItem key={option.id} value={option.id} aria-label={option.label} title={option.label}>
+                {option.label}
+              </ToggleGroupItem>
+            ))}
           </ToggleGroup>
         </PreferenceRow>}
 

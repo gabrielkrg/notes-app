@@ -84,13 +84,22 @@ export const TYPEFACES = [
 
 export type Typeface = (typeof TYPEFACES)[number]['id']
 
+/** The look of the app's surfaces: flat panels, or frosted glass over a color field. */
+export const STYLES = [
+  { id: 'classic', label: 'Classic' },
+  { id: 'glass', label: 'Glass' },
+] as const
+
+export type AppStyle = (typeof STYLES)[number]['id']
+
+export const STYLE_STORAGE_KEY = storageKey('style')
 export const FONT_SIZE_STORAGE_KEY = storageKey('font-size')
 export const TYPEFACE_STORAGE_KEY = storageKey('typeface')
 export const TOC_STORAGE_KEY = storageKey('toc')
 
 type StyleTarget = {
   style: { setProperty(name: string, value: string): void }
-  dataset: { fontSize?: string; typeface?: string }
+  dataset: { fontSize?: string; typeface?: string; style?: string }
 }
 
 export function parseFontSize(value: unknown): FontSize {
@@ -99,6 +108,31 @@ export function parseFontSize(value: unknown): FontSize {
 
 export function parseTypeface(value: unknown): Typeface {
   return TYPEFACES.some((typeface) => typeface.id === value) ? (value as Typeface) : 'grotesk-merriweather'
+}
+
+export function parseStyle(value: unknown): AppStyle {
+  return STYLES.some((style) => style.id === value) ? (value as AppStyle) : 'classic'
+}
+
+/** Sets `data-style` on the root, which glass.css keys every rule on. */
+export function applyStyle(id: AppStyle, target: Pick<StyleTarget, 'dataset'> = document.documentElement): void {
+  target.dataset.style = parseStyle(id)
+}
+
+export function readStyle(): AppStyle {
+  try {
+    return parseStyle(localStorage.getItem(STYLE_STORAGE_KEY))
+  } catch {
+    return 'classic'
+  }
+}
+
+export function persistStyle(id: AppStyle): void {
+  try {
+    localStorage.setItem(STYLE_STORAGE_KEY, parseStyle(id))
+  } catch {
+    /* ignore */
+  }
 }
 
 export function fontSizeCustomProperties(id: FontSize): { '--font-size-base': string } {

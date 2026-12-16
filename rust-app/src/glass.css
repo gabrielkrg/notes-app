@@ -2,9 +2,12 @@
  * Glass: the window sits on a soft, blurred color field, and every surface on
  * top of it is frosted glass. Surfaces stay mostly opaque so text keeps its
  * contrast; the field only tints and glows through them.
+ *
+ * It is opt-in: every rule is scoped to <html data-style="glass">, which
+ * lib/appearance.ts sets from the Style choice in Settings.
  */
 
-:root {
+:root[data-style='glass'] {
   --glass-field:
     radial-gradient(46% 56% at 6% 10%, oklch(0.8 0.13 255), transparent 72%),
     radial-gradient(40% 50% at 94% 6%, oklch(0.82 0.12 320), transparent 72%),
@@ -28,7 +31,7 @@
   --secondary: rgb(24 24 27 / .05);
 }
 
-.dark {
+:root[data-style='glass'].dark {
   --glass-field:
     radial-gradient(42% 52% at 8% 12%, oklch(0.45 0.15 265 / .85), transparent 70%),
     radial-gradient(38% 46% at 92% 8%, oklch(0.42 0.14 320 / .7), transparent 70%),
@@ -51,16 +54,16 @@
 }
 
 /* The color field, fixed behind everything. */
-html, body { background: var(--glass-field) fixed; background-color: #eef0f5; }
-.dark body, html.dark { background-color: #0c0c12; }
+:root[data-style='glass'], :root[data-style='glass'] body { background: var(--glass-field) fixed; background-color: #eef0f5; }
+:root[data-style='glass'].dark, :root[data-style='glass'].dark body { background-color: #0c0c12; }
 
 /* Shell: transparent so the field shows through, under a faint veil. */
-[data-slot='sidebar-wrapper'] { background: var(--sidebar) !important; }
-.titlebar { background: transparent !important; }
-[data-slot='sidebar-inner'] { background: transparent !important; }
+:root[data-style='glass'] [data-slot='sidebar-wrapper'] { background: var(--sidebar) !important; }
+:root[data-style='glass'] .titlebar { background: transparent !important; }
+:root[data-style='glass'] [data-slot='sidebar-inner'] { background: transparent !important; }
 
 /* The main panel: thick frost with a lit top edge. */
-[data-slot='sidebar-inset'] {
+:root[data-style='glass'] [data-slot='sidebar-inset'] {
   background: var(--glass-panel) !important;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -69,29 +72,29 @@ html, body { background: var(--glass-field) fixed; background-color: #eef0f5; }
 }
 
 /* Selected rows, tabs and segments: a brighter pane of glass. */
-.workspace-tab[data-active],
-[data-slot='sidebar-menu-button'][data-active='true'],
-.settings-nav-item.is-active,
-.segmented [data-slot='toggle-group-item'][data-state='on'] {
+:root[data-style='glass'] .workspace-tab[data-active],
+:root[data-style='glass'] [data-slot='sidebar-menu-button'][data-active='true'],
+:root[data-style='glass'] .settings-nav-item.is-active,
+:root[data-style='glass'] .segmented [data-slot='toggle-group-item'][data-state='on'] {
   background: var(--glass-row);
   box-shadow: var(--glass-shine), var(--raise), 0 0 0 1px var(--glass-line);
 }
 
 /* Cards and inputs on the panel. */
-.library-card,
-.continue-note,
-.library-search[data-slot='input-group'],
-.workspace-search[data-slot='button'],
-.library-page[aria-current='page'] {
+:root[data-style='glass'] .library-card,
+:root[data-style='glass'] .continue-note,
+:root[data-style='glass'] .library-search[data-slot='input-group'],
+:root[data-style='glass'] .workspace-search[data-slot='button'],
+:root[data-style='glass'] .library-page[aria-current='page'] {
   background: var(--glass-card);
   border-color: var(--glass-edge);
   box-shadow: var(--glass-shine), var(--raise);
 }
-.library-card:hover,
-.continue-note:hover { box-shadow: var(--glass-shine), var(--float); }
+:root[data-style='glass'] .library-card:hover,
+:root[data-style='glass'] .continue-note:hover { box-shadow: var(--glass-shine), var(--float); }
 
 /* Floating layers: menus, popovers, tooltips, dialogs and the mobile sheet. */
-:is(
+:root[data-style='glass'] :is(
   [data-slot='dialog-content'],
   [data-slot='popover-content'],
   [data-slot='dropdown-menu-content'],
@@ -106,24 +109,24 @@ html, body { background: var(--glass-field) fixed; background-color: #eef0f5; }
   border-color: var(--glass-edge);
   box-shadow: var(--glass-shine), var(--float);
 }
-[data-slot='dialog-content'] [data-slot='command'] { background: transparent; }
+:root[data-style='glass'] [data-slot='dialog-content'] [data-slot='command'] { background: transparent; }
 
 /* Dim and blur whatever sits behind a dialog. */
-[data-slot='dialog-overlay'],
-[data-slot='sheet-overlay'] {
+:root[data-style='glass'] [data-slot='dialog-overlay'],
+:root[data-style='glass'] [data-slot='sheet-overlay'] {
   background: rgb(10 10 14 / .18);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
 
 /* Fullscreen notes take the panel's frost rather than a flat fill. */
-.note-fullscreen {
+:root[data-style='glass'] .note-fullscreen {
   background: var(--glass-panel) !important;
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  :root { --glass-panel: #f9f9f9; --glass-pop: #ffffff; --glass-card: #ffffff; --sidebar: #eeeeef; }
-  .dark { --glass-panel: #161618; --glass-pop: #1e1e21; --glass-card: #1c1c1f; --sidebar: #0f0f11; }
+  :root[data-style='glass'] { --glass-panel: #f9f9f9; --glass-pop: #ffffff; --glass-card: #ffffff; --sidebar: #eeeeef; }
+  :root[data-style='glass'].dark { --glass-panel: #161618; --glass-pop: #1e1e21; --glass-card: #1c1c1f; --sidebar: #0f0f11; }
 }

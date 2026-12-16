@@ -79,6 +79,8 @@ There are exactly two themes, light and dark, both neutral gray and white with n
 - **Light:** the shell ground is `#eeeeef`, the content panel `#f9f9f9`, cards and popovers pure white, and text near-black `#18181b`.
 - **Dark:** the shell ground is `#0f0f11`, the panel `#161618`, cards `#1c1c1f`, and text `#ececee`.
 
+A separate **Style** setting picks Classic (the flat surfaces above, the default) or Glass. Glass works with both color modes: the window sits on a soft blurred color field, and the panel, cards, menus and dialogs are frosted, translucent surfaces over it. Its rules live in `rust-app/src/glass.css` and apply only under `<html data-style="glass">`.
+
 Primary actions are ink-on-paper: near-black buttons in light mode and near-white buttons in dark mode. The only chromatic color is the annotation highlight (and its derived link color) plus destructive red. The desktop title-bar overlay matches the shell ground. Scrollbars, selection, and the caret are themed from these tokens.
 
 ## Typography
