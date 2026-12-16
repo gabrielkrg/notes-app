@@ -31,6 +31,12 @@ cp "$BUILT" "$TARGET.new"
 chmod +x "$TARGET.new"
 mv -f "$TARGET.new" "$TARGET"
 
+# The dock reads the icon from the desktop entry, not the AppImage: keep it in step.
+ICON="$HOME/.local/share/icons/hicolor/512x512/apps/notes-desk.png"
+mkdir -p "$(dirname "$ICON")"
+cp "$APP_DIR/public/favicon/app-icon-512.png" "$ICON"
+gtk-update-icon-cache -f -t "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 || true
+
 if pgrep -f "$TARGET" >/dev/null; then
   echo "==> Notes is running; restart it to load the new version."
 fi
