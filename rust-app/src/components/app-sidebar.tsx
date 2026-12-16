@@ -100,6 +100,29 @@ function middleClickOpens(openTab: ((route: string) => void) | undefined, route:
 
 const HOVER_OPEN_MS = 600
 
+/** Replaces the default ghost (the whole row, oversized) with a small chip naming the item. */
+function setDragChip(event: DragEvent, path: string) {
+  const chip = document.createElement('div')
+  chip.textContent = path.split('/').pop()?.replace(/\.md$/i, '') ?? path
+  Object.assign(chip.style, {
+    position: 'fixed',
+    top: '-1000px',
+    left: '0',
+    maxWidth: '180px',
+    padding: '2px 8px',
+    borderRadius: '6px',
+    font: '500 12px/18px var(--font-sans, sans-serif)',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    background: 'var(--sidebar-accent)',
+    color: 'var(--sidebar-accent-foreground)',
+  })
+  document.body.appendChild(chip)
+  event.dataTransfer.setDragImage(chip, 10, 10)
+  window.setTimeout(() => chip.remove())
+}
+
 function useTreeDragState(
   onMove: ((source: MoveSource, to: string) => void) | undefined,
   githubLabels: string[],
@@ -135,6 +158,7 @@ function useTreeDragState(
           event.dataTransfer.effectAllowed = 'move'
           event.dataTransfer.setData(MOVE_MIME, sourcePath(next))
           event.dataTransfer.setData('text/plain', sourcePath(next))
+          setDragChip(event, sourcePath(next))
           setSource(next)
         },
         onDragEnd: reset,
