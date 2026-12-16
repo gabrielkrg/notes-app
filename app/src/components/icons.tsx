@@ -31,7 +31,6 @@ import {
   Heading01Icon,
   Heading02Icon,
   Heading03Icon,
-  ChartRelationshipIcon,
   HighlighterIcon,
   KeyboardIcon,
   LeftToRightBlockQuoteIcon,
@@ -112,7 +111,6 @@ export const Minus = icon(MinusSignIcon, 'Minus')
 export const Monitor = icon(ComputerIcon, 'Monitor')
 export const Moon = icon(Moon02Icon, 'Moon')
 export const MoreHorizontalIcon = icon(MoreHorizontalSvg, 'MoreHorizontalIcon')
-export const Network = icon(ChartRelationshipIcon, 'Network')
 export const Palette = icon(PaintBoardIcon, 'Palette')
 export const PanelLeftIcon = icon(SidebarLeftIcon, 'PanelLeftIcon')
 export const Paperclip = icon(Attachment01Icon, 'Paperclip')

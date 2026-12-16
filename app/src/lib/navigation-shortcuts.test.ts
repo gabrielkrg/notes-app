@@ -8,7 +8,6 @@ it('matches navigation shortcuts with Ctrl and Cmd, including while typing', () 
       ['e', false, 'menu'],
       ['/', false, 'guide'],
       ['d', false, 'bookmark'],
-      ['G', true, 'graph'],
       ['B', true, 'bookmarks'],
     ] as const) {
       assert.equal(navigationShortcut({ key, shiftKey, [modifier]: true }, true), action)

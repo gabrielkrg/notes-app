@@ -25,7 +25,6 @@ npm run desktop
 
 - **Sidebar** — the file tree. Nested folders nest in the menu.
 - **Search** — `Ctrl+K` / `⌘K`.
-- **Graph** — wiki-style links between notes (`#/graph`).
 - **Open file** — in the desktop app, pick an app from the system Open with dialog. In the browser, jump to the note in your editor (`cursor://file` by default).
 - **Mark as read** — progress is stored in the browser.
 - **Highlights** — select a phrase to highlight it or attach a note. Stored in `localStorage`, not in the file.
@@ -105,7 +104,6 @@ Open the in-app guide with **Ctrl+/** or **Keyboard shortcuts** in the sidebar. 
 | Tab / Shift+Tab | Move forward or backward through controls and fields |
 | Ctrl+B | Show/hide sidebar; bold in the visual editor |
 | Alt+Home | Go to Dashboard |
-| Ctrl+Shift+G | Switch between Graph and Dashboard |
 | [ / ] | Previous / next note while reading |
 | Ctrl+K | Open/close search; insert a link in the visual editor |
 | / | Open search while reading |
@@ -171,7 +169,7 @@ cue:
 | `focus` | One-line summary on folder landing files / home cards |
 | `cue` | Talking points in the right-hand rail (this file only) |
 
-Wiki links in the body (`[Arrays](arrays.md)`) become edges on the graph.
+Links in the body (`[Arrays](arrays.md)`) open the linked note in the app.
 
 ---
 

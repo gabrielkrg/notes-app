@@ -10,7 +10,6 @@ import {
   FolderOpen,
   FolderPlus,
   LayoutDashboard,
-  Network,
   Paperclip,
   Pencil,
   Trash2,
@@ -50,7 +49,7 @@ import {
 } from '@/components/ui/sidebar'
 import { ShortcutHint } from '@/components/search-command'
 import { GithubMark } from '@/components/github-mark.tsx'
-import { GRAPH_ROUTE, countTopicPages, hrefForNode, isGraphRoute, compareNavNodes, type NavDirNode, type NavNode, type NavPageNode } from '@/content.ts'
+import { countTopicPages, hrefForNode, compareNavNodes, type NavDirNode, type NavNode, type NavPageNode } from '@/content.ts'
 import { isGithubVirtualPath } from '@/lib/github-notes.ts'
 import { attachedRootForDir } from '@/lib/notes-roots.ts'
 import { centerScrollTop } from '@/lib/sidebar-scroll.ts'
@@ -451,16 +450,6 @@ export function AppSidebar({
                 >
                   <LayoutDashboard />
                   <span>Dashboard</span>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip="Graph"
-                  isActive={isGraphRoute(route)}
-                  onClick={() => onGo(GRAPH_ROUTE)}
-                >
-                  <Network />
-                  <span>Graph</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <BookmarksMenu

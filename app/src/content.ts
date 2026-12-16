@@ -10,7 +10,6 @@ export const topicCount = bundledContent.topicCount
 
 export {
   buildContent,
-  buildNoteGraph,
   countTopicPages,
   crumbsForRoute,
   dirForIndex,
@@ -22,9 +21,6 @@ export {
   compareNavNodes,
   overviewNodes,
   flattenPages,
-  GRAPH_ROUTE,
-  groupLinkCounts,
-  isGraphRoute,
   neighbors,
   pageByRoute,
   parseFrontmatter,
@@ -37,13 +33,10 @@ export {
 
 export type {
   Content,
-  GraphEdge,
-  GraphNode,
   MdHref,
   NavDirNode,
   NavNode,
   NavPageNode,
-  NoteGraph,
   NotePage,
   Pages,
   RouteHash,

@@ -14,7 +14,6 @@ const groups = [
       ['Ctrl + Enter', 'Open a focused sidebar note or folder in the split pane.'],
       ['Esc', 'Return from the sidebar to note content, or close the current dialog.'],
       ['Alt + Home', 'Go to Dashboard.'],
-      ['Ctrl + Shift + G', 'Switch between Graph and Dashboard.'],
       ['[ / ]', 'Open the previous or next note.'],
       ['Tab / Shift + Tab', 'Move forward or backward through buttons, links, and fields.'],
     ],

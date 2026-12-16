@@ -14,7 +14,7 @@ Read and organize notes that remain ordinary files on disk. The desktop app also
 
 ## Capabilities and Constraints
 
-Preserve folder navigation, search, bookmarks, graph, annotations, reading preferences, split panes, and keyboard shortcuts. Folder attachment and writing require desktop capabilities. GitHub repositories provide additional read-only notes. Preferences persist on the device. Keep browser and desktop interfaces aligned.
+Preserve folder navigation, search, bookmarks, annotations, reading preferences, split panes, and keyboard shortcuts. Folder attachment and writing require desktop capabilities. GitHub repositories provide additional read-only notes. Preferences persist on the device. Keep browser and desktop interfaces aligned.
 
 ## Users
 

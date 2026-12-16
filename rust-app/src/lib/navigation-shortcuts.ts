@@ -14,7 +14,6 @@ export function navigationShortcut(event: ShortcutEvent, typing = false) {
   }
   if (!mod) return key === '?' && !typing ? 'guide' : null
   if (event.shiftKey) {
-    if (key === 'g') return 'graph'
     if (key === 'b') return 'bookmarks'
     return null
   }

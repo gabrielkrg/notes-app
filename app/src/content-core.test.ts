@@ -3,14 +3,11 @@ import { describe, it } from 'node:test'
 
 import {
   buildContent,
-  buildNoteGraph,
   dirForIndex,
   dirForRoute,
   formatRouteHash,
-  groupLinkCounts,
   hoistNavRoot,
   hrefForNode,
-  isGraphRoute,
   overviewNodes,
   parseRouteHash,
   pageByRoute,
@@ -358,87 +355,6 @@ describe('dirForIndex', () => {
   it('returns null for a regular page', () => {
     const { pages, navTree } = buildContent(raw)
     assert.equal(dirForIndex(navTree, pages['php/arrays.md']), null)
-  })
-})
-
-describe('isGraphRoute', () => {
-  it('treats graph as the reserved global graph screen', () => {
-    assert.equal(isGraphRoute('graph'), true)
-    assert.equal(isGraphRoute('php/arrays'), false)
-    assert.equal(isGraphRoute(''), false)
-  })
-})
-
-describe('buildNoteGraph', () => {
-  it('makes a node for every note, including isolates', () => {
-    const { pages } = buildContent({
-      'php/arrays.md': '# Arrays\n\nNo links here.\n',
-      'php/oop.md': '# OOP\n',
-    })
-    const graph = buildNoteGraph(pages)
-    const ids = graph.nodes.map((node) => node.id).sort()
-    assert.deepEqual(ids, ['php/arrays.md', 'php/oop.md'])
-    assert.equal(graph.edges.length, 0)
-  })
-
-  it('draws an edge when a note links to another note', () => {
-    const { pages } = buildContent({
-      'php/index.md': 'See [Arrays](arrays.md).\n',
-      'php/arrays.md': '# Arrays\n',
-    })
-    const graph = buildNoteGraph(pages)
-    assert.deepEqual(graph.edges, [{ source: 'php/index.md', target: 'php/arrays.md' }])
-  })
-
-  it('does not parse markdown links inside html, css, js, or txt', () => {
-    const { pages } = buildContent({
-      'php/widget.html': '<p>See [Arrays](arrays.md)</p>',
-      'php/notes.txt': 'See [Arrays](arrays.md)\n',
-      'php/arrays.md': '# Arrays\n',
-    })
-    const graph = buildNoteGraph(pages)
-    assert.equal(graph.edges.length, 0)
-  })
-
-  it('skips external urls, images, missing files, and duplicate links', () => {
-    const { pages } = buildContent({
-      'php/index.md': [
-        '[Arrays](arrays.md)',
-        '[Arrays again](arrays.md)',
-        '[Site](https://example.com)',
-        '![diagram](arrays.md)',
-        '[Gone](missing.md)',
-      ].join('\n'),
-      'php/arrays.md': '# Arrays\n',
-    })
-    const graph = buildNoteGraph(pages)
-    assert.deepEqual(graph.edges, [{ source: 'php/index.md', target: 'php/arrays.md' }])
-  })
-
-  it('colors nodes by top-level folder and keeps titles', () => {
-    const { pages } = buildContent({
-      'php/arrays.md': '---\ntitle: Arrays\nnav: Arrays\n---\n',
-      'readme.md': '# Readme\n',
-    })
-    const graph = buildNoteGraph(pages)
-    const byId = Object.fromEntries(graph.nodes.map((node) => [node.id, node]))
-    assert.equal(byId['php/arrays.md'].group, 'php')
-    assert.equal(byId['php/arrays.md'].title, 'Arrays')
-    assert.equal(byId['php/arrays.md'].route, 'php/arrays')
-    assert.equal(byId['readme.md'].group, '')
-  })
-})
-
-describe('groupLinkCounts', () => {
-  it('counts edges that touch each folder, including cross-folder links', () => {
-    const { pages } = buildContent({
-      'php/index.md': 'See [Arrays](arrays.md) and [Queues](../laravel/queues.md).\n',
-      'php/arrays.md': '# Arrays\n',
-      'laravel/queues.md': '# Queues\n',
-    })
-    const counts = groupLinkCounts(buildNoteGraph(pages))
-    assert.equal(counts.get('php'), 2)
-    assert.equal(counts.get('laravel'), 1)
   })
 })
 

@@ -30,7 +30,6 @@ import {
 
 import { AppSidebar } from '@/components/app-sidebar'
 import { GithubMark } from '@/components/github-mark.tsx'
-import { GlobalGraph } from '@/components/global-graph'
 import { FolderFileAccordion } from '@/components/folder-file-accordion'
 import { CreateNoteDialog } from '@/components/create-note-dialog'
 import { DeleteNoteDialog } from '@/components/delete-note-dialog'
@@ -123,8 +122,6 @@ import {
   dirForRoute,
   hoistNavRoot,
   hrefForNode,
-  isGraphRoute,
-  GRAPH_ROUTE,
   neighbors,
   overviewNodes,
   pageByRoute,
@@ -223,12 +220,11 @@ export default function App() {
   const canCreateAtRoot = desktop && (Boolean(defaultLabel) || roots.length === 0)
   const route = routes.route
   const split = routes.split
-  const showingGraph = isGraphRoute(route)
-  const page = showingGraph ? null : pageByRoute(content.pages, route)
+  const page = pageByRoute(content.pages, route)
   const splitPage = split ? pageByRoute(content.pages, split) : null
-  const showSplit = Boolean(split) && !showingGraph && !loading && !loadError
-  const folderOverview = !page && !showingGraph ? dirForRoute(tree, route) : null
-  const showingDashboard = !page && !showingGraph && !folderOverview
+  const showSplit = Boolean(split) && !loading && !loadError
+  const folderOverview = !page ? dirForRoute(tree, route) : null
+  const showingDashboard = !page && !folderOverview
   const section = sectionForRoute(tree, route)
   const crumbs = crumbsForRoute(tree, route)
   const { prev, next } = neighbors(tree, route)
@@ -306,7 +302,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (route && !isGraphRoute(route)) localStorage.setItem(LAST_KEY, route)
+    if (route) localStorage.setItem(LAST_KEY, route)
     contentRef.current?.scrollTo(0, 0)
   }, [route])
 
@@ -335,11 +331,10 @@ export default function App() {
         setBookmarksOpen((open) => !open)
         return
       }
-      if (!inDialog && ['dashboard', 'graph', 'bookmark'].includes(navigation || '')) {
+      if (!inDialog && ['dashboard', 'bookmark'].includes(navigation || '')) {
         event.preventDefault()
         if (event.repeat) return
         if (navigation === 'dashboard') go('')
-        if (navigation === 'graph') go(showingGraph ? '' : GRAPH_ROUTE)
         if (navigation === 'bookmark' && page) toggleBookmarked(page.file)
         return
       }
@@ -402,7 +397,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [prev, next, route, split, editing, dirty, draft, page, desktop, searchOpen, settingsOpen, bookmarksOpen, shortcutsOpen, showingGraph, canCreateAtRoot, defaultLabel, refreshing, pendingNote])
+  }, [prev, next, route, split, editing, dirty, draft, page, desktop, searchOpen, settingsOpen, bookmarksOpen, shortcutsOpen, canCreateAtRoot, defaultLabel, refreshing, pendingNote])
 
   useEffect(() => {
     return () => chordRef.current?.dispose()
@@ -470,7 +465,7 @@ export default function App() {
   }
 
   function openSplit(nextSplit: string) {
-    if (isGraphRoute(nextSplit) || nextSplit === route) return
+    if (nextSplit === route) return
     applyRoutes(route, nextSplit)
   }
 
@@ -740,14 +735,6 @@ function startEditing() {
                       </BreadcrumbLink>
                     )}
                   </BreadcrumbItem>
-                  {showingGraph && (
-                    <>
-                      <BreadcrumbSeparator className="hidden sm:block" />
-                      <BreadcrumbItem>
-                        <BreadcrumbPage>Graph</BreadcrumbPage>
-                      </BreadcrumbItem>
-                    </>
-                  )}
                   {crumbs.map((crumb, index) => {
                     const lastCrumb = index === crumbs.length - 1
                     const href = crumb.page?.route || crumb.path
@@ -847,16 +834,14 @@ function startEditing() {
                 aria-label="Note content"
                 className={`relative min-h-0 min-w-0 ${
                   showSplit ? 'w-full flex-1 md:w-(--split-main) md:flex-none' : 'flex-1'
-                } ${showingGraph ? 'overflow-hidden' : 'overflow-auto'} outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                } overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
                 style={
                   showSplit
                     ? ({ '--split-main': formatSplitWidth(splitWidth) } as CSSProperties)
                     : undefined
                 }
               >
-                {showingGraph ? (
-                  <GlobalGraph pages={content.pages} onGo={go} />
-                ) : loading ? (
+                {loading ? (
                   <div className={PAGE_SHELL}>
                     <p className="text-sm text-muted-foreground">Loading notes…</p>
                   </div>

@@ -57,24 +57,6 @@ export type MdHref =
   | { kind: 'hash'; href: string }
   | { kind: 'internal'; route: string; hash: string }
 
-export type GraphNode = {
-  id: string
-  file: string
-  route: string
-  title: string
-  group: string
-}
-
-export type GraphEdge = {
-  source: string
-  target: string
-}
-
-export type NoteGraph = {
-  nodes: GraphNode[]
-  edges: GraphEdge[]
-}
-
 function unquote(value: string): string {
   const text = value.trim()
   if (
@@ -533,72 +515,6 @@ export function resolveMdHref(fromFile: string, href: string): MdHref {
   const fromDir = fromFile.split('/').slice(0, -1).join('/')
   const normalized = new URL(pathPart, `https://notes.local/${fromDir}/`).pathname.replace(/^\//, '')
   return { kind: 'internal', route: routeFor(normalized), hash: hash ? `#${hash}` : '' }
-}
-
-export const GRAPH_ROUTE = 'graph'
-
-export function isGraphRoute(route: string): boolean {
-  return route === GRAPH_ROUTE
-}
-
-function topLevelGroup(file: string): string {
-  const parts = String(file).split('/')
-  return parts.length > 1 ? parts[0] : ''
-}
-
-const MD_LINK = /(?<!!)\[(?:[^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g
-
-function extractMdHrefs(body: string): string[] {
-  return [...String(body).matchAll(MD_LINK)].map((match) => match[1])
-}
-
-export function buildNoteGraph(pages: Pages = {}): NoteGraph {
-  const list = Object.values(pages)
-  const byRoute = new Map(list.map((page) => [page.route, page]))
-  const nodes = list.map((page) => ({
-    id: page.file,
-    file: page.file,
-    route: page.route,
-    title: page.navLabel || page.title,
-    group: topLevelGroup(page.file),
-  }))
-
-  const seen = new Set<string>()
-  const edges: GraphEdge[] = []
-  for (const page of list) {
-    if (fileKind(page.file) !== 'markdown') continue
-    for (const href of extractMdHrefs(page.body)) {
-      const target = resolveMdHref(page.file, href)
-      if (target.kind !== 'internal') continue
-      const dest = byRoute.get(target.route)
-      if (!dest || dest.file === page.file) continue
-      const key = `${page.file}\0${dest.file}`
-      if (seen.has(key)) continue
-      seen.add(key)
-      edges.push({ source: page.file, target: dest.file })
-    }
-  }
-
-  return { nodes, edges }
-}
-
-export function groupLinkCounts(graph: NoteGraph): Map<string, number> {
-  const groupOf = new Map((graph.nodes || []).map((node) => [node.id, node.group]))
-  const counts = new Map<string, number>()
-  for (const node of graph.nodes || []) {
-    if (!counts.has(node.group)) counts.set(node.group, 0)
-  }
-  for (const edge of graph.edges || []) {
-    const sourceGroup = groupOf.get(edge.source)
-    const targetGroup = groupOf.get(edge.target)
-    if (sourceGroup === targetGroup) {
-      counts.set(sourceGroup ?? '', (counts.get(sourceGroup ?? '') || 0) + 1)
-      continue
-    }
-    if (sourceGroup !== undefined) counts.set(sourceGroup, (counts.get(sourceGroup) || 0) + 1)
-    if (targetGroup !== undefined) counts.set(targetGroup, (counts.get(targetGroup) || 0) + 1)
-  }
-  return counts
 }
 
 export type RouteHash = {
