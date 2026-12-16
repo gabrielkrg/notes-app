@@ -12,6 +12,7 @@ import {
   serializeTabs,
   setActiveRoute,
   stepTab,
+  tabAt,
   tabShortcut,
   type TabsState,
 } from './tabs.ts'
@@ -106,21 +107,49 @@ describe('tabs', () => {
 })
 
 describe('tabShortcut', () => {
+  const action = (event: Parameters<typeof tabShortcut>[0]) => tabShortcut(event)
+
   it('maps the tab shortcuts with Ctrl or Cmd', () => {
     for (const mod of ['ctrlKey', 'metaKey']) {
-      assert.equal(tabShortcut({ key: 't', [mod]: true }), 'new')
-      assert.equal(tabShortcut({ key: 'W', [mod]: true }), 'close')
-      assert.equal(tabShortcut({ key: 'Tab', [mod]: true }), 'next')
-      assert.equal(tabShortcut({ key: 'Tab', [mod]: true, shiftKey: true }), 'prev')
-      assert.equal(tabShortcut({ key: 'PageDown', [mod]: true }), 'next')
-      assert.equal(tabShortcut({ key: 'PageUp', [mod]: true }), 'prev')
+      assert.deepEqual(action({ key: 't', [mod]: true }), { action: 'new' })
+      assert.deepEqual(action({ key: 'W', [mod]: true }), { action: 'close' })
+      assert.deepEqual(action({ key: 'Tab', [mod]: true }), { action: 'next' })
+      assert.deepEqual(action({ key: 'Tab', [mod]: true, shiftKey: true }), { action: 'prev' })
+      assert.deepEqual(action({ key: 'PageDown', [mod]: true }), { action: 'next' })
+      assert.deepEqual(action({ key: 'PageUp', [mod]: true }), { action: 'prev' })
     }
   })
 
+  it('jumps to a tab by number, with 9 meaning the last tab', () => {
+    assert.deepEqual(action({ key: '1', code: 'Digit1', ctrlKey: true }), { action: 'goto', index: 0 })
+    assert.deepEqual(action({ key: '8', code: 'Digit8', ctrlKey: true }), { action: 'goto', index: 7 })
+    assert.deepEqual(action({ key: '9', code: 'Digit9', ctrlKey: true }), { action: 'goto', index: -1 })
+    assert.deepEqual(action({ key: '3', code: 'Numpad3', metaKey: true }), { action: 'goto', index: 2 })
+  })
+
+  it('reads the physical number key on layouts where digits need Shift', () => {
+    assert.deepEqual(action({ key: '&', code: 'Digit1', ctrlKey: true }), { action: 'goto', index: 0 })
+  })
+
+  it('leaves Ctrl+0 and the editor digit shortcuts alone', () => {
+    assert.equal(action({ key: '0', code: 'Digit0', ctrlKey: true }), null)
+    assert.equal(action({ key: '1', code: 'Digit1', ctrlKey: true, altKey: true }), null)
+    assert.equal(action({ key: '&', code: 'Digit7', ctrlKey: true, shiftKey: true }), null)
+  })
+
   it('ignores plain keys and other modifiers', () => {
-    assert.equal(tabShortcut({ key: 't' }), null)
-    assert.equal(tabShortcut({ key: 'Tab' }), null)
-    assert.equal(tabShortcut({ key: 't', ctrlKey: true, altKey: true }), null)
-    assert.equal(tabShortcut({ key: 'T', ctrlKey: true, shiftKey: true }), null)
+    assert.equal(action({ key: 't' }), null)
+    assert.equal(action({ key: '1', code: 'Digit1' }), null)
+    assert.equal(action({ key: 'Tab' }), null)
+    assert.equal(action({ key: 't', ctrlKey: true, altKey: true }), null)
+    assert.equal(action({ key: 'T', ctrlKey: true, shiftKey: true }), null)
+  })
+})
+
+describe('tabAt', () => {
+  it('finds a tab by position, or the last one for -1', () => {
+    assert.equal(tabAt(three(), 0)?.id, 'a')
+    assert.equal(tabAt(three(), -1)?.id, 'c')
+    assert.equal(tabAt(three(), 5), null)
   })
 })

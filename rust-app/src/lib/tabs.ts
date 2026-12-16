@@ -106,11 +106,26 @@ export function restoreTabs(raw: string | null, exists: (route: string) => boole
   return { tabs, active }
 }
 
-export type TabShortcut = 'new' | 'close' | 'next' | 'prev'
+export type TabShortcut =
+  | { action: 'new' | 'close' | 'next' | 'prev' }
+  /** Jump to the tab at `index` (0-based); -1 is the last tab. */
+  | { action: 'goto'; index: number }
 
-/** Ctrl+T new tab, Ctrl+W close, Ctrl+Tab / Ctrl+PageDown next, with Shift or PageUp previous. */
+/** The digit of a number-row or keypad key, read from the physical key so layouts
+ *  where digits need Shift (e.g. AZERTY) still match. */
+function digitKey(event: { key: string; code?: string }): number | null {
+  const match = /^(?:Digit|Numpad)(\d)$/.exec(event.code || '')
+  if (match) return Number(match[1])
+  return /^\d$/.test(event.key) ? Number(event.key) : null
+}
+
+/**
+ * Ctrl+T new tab, Ctrl+W close, Ctrl+Tab / Ctrl+PageDown next and Ctrl+Shift+Tab /
+ * Ctrl+PageUp previous. Ctrl+1 to Ctrl+8 jump to that tab, Ctrl+9 to the last one.
+ */
 export function tabShortcut(event: {
   key: string
+  code?: string
   ctrlKey?: boolean
   metaKey?: boolean
   altKey?: boolean
@@ -118,11 +133,20 @@ export function tabShortcut(event: {
 }): TabShortcut | null {
   if (!(event.ctrlKey || event.metaKey) || event.altKey) return null
   const key = event.key.toLowerCase()
-  if (key === 'tab') return event.shiftKey ? 'prev' : 'next'
+  if (key === 'tab') return { action: event.shiftKey ? 'prev' : 'next' }
   if (event.shiftKey) return null
-  if (key === 'pagedown') return 'next'
-  if (key === 'pageup') return 'prev'
-  if (key === 't') return 'new'
-  if (key === 'w') return 'close'
+  if (key === 'pagedown') return { action: 'next' }
+  if (key === 'pageup') return { action: 'prev' }
+  if (key === 't') return { action: 'new' }
+  if (key === 'w') return { action: 'close' }
+  const n = digitKey(event)
+  if (n === 9) return { action: 'goto', index: -1 }
+  if (n !== null && n >= 1) return { action: 'goto', index: n - 1 }
   return null
+}
+
+/** The tab at `index` (-1 for the last), or null when there are fewer tabs. */
+export function tabAt(state: TabsState, index: number): Tab | null {
+  if (index === -1) return state.tabs[state.tabs.length - 1] || null
+  return state.tabs[index] || null
 }

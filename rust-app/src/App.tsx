@@ -84,6 +84,7 @@ import {
   serializeTabs,
   setActiveRoute,
   stepTab,
+  tabAt,
   tabShortcut,
   type TabsState,
 } from '@/lib/tabs.ts'
@@ -381,9 +382,15 @@ export default function App() {
       const tabKey = desktop ? tabShortcut(event) : null
       if (tabKey && !inDialog) {
         event.preventDefault()
-        if (tabKey === 'new' && !event.repeat) newTab()
-        if (tabKey === 'close' && !event.repeat) closeTabById(tabsRef.current.active)
-        if (tabKey === 'next' || tabKey === 'prev') selectTab(stepTab(tabsRef.current, tabKey === 'next' ? 1 : -1).id)
+        if (tabKey.action === 'new' && !event.repeat) newTab()
+        if (tabKey.action === 'close' && !event.repeat) closeTabById(tabsRef.current.active)
+        if (tabKey.action === 'next' || tabKey.action === 'prev') {
+          selectTab(stepTab(tabsRef.current, tabKey.action === 'next' ? 1 : -1).id)
+        }
+        if (tabKey.action === 'goto') {
+          const tab = tabAt(tabsRef.current, tabKey.index)
+          if (tab) selectTab(tab.id)
+        }
         return
       }
       if (navigation === 'guide' && (!inDialog || shortcutsOpen)) {

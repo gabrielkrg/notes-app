@@ -17,6 +17,7 @@ const groups = [
       ['Ctrl + T', 'Open a new tab on the Dashboard.'],
       ['Ctrl + W', 'Close the current tab.'],
       ['Ctrl + Tab / Ctrl + Shift + Tab', 'Switch to the next or previous tab. Ctrl + PageDown / PageUp also work.'],
+      ['Ctrl + 1 … 8 / Ctrl + 9', 'Go to that tab, or to the last tab with Ctrl + 9.'],
       ['[ / ]', 'Open the previous or next note.'],
       ['Tab / Shift + Tab', 'Move forward or backward through buttons, links, and fields.'],
     ],
