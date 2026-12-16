@@ -2,14 +2,18 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 import {
   applyFontSize,
+  applyStyle,
   applyTypeface,
   persistFontSize,
   persistShowToc,
+  persistStyle,
   persistTypeface,
   readFontSize,
   readShowToc,
+  readStyle,
   readTypeface,
   syncDesktopTitleBar,
+  type AppStyle,
   type FontSize,
   type Typeface,
 } from './appearance.ts'
@@ -18,16 +22,20 @@ const AppearanceContext = createContext<{
   fontSize: FontSize
   typeface: Typeface
   showToc: boolean
+  style: AppStyle
   setFontSize: (size: FontSize) => void
   setTypeface: (typeface: Typeface) => void
   setShowToc: (show: boolean) => void
+  setStyle: (style: AppStyle) => void
 }>({
   fontSize: 'medium',
   typeface: 'grotesk-merriweather',
   showToc: true,
+  style: 'classic',
   setFontSize: () => {},
   setTypeface: () => {},
   setShowToc: () => {},
+  setStyle: () => {},
 })
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
@@ -43,6 +51,16 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   })
 
   const [showToc, setShowTocState] = useState(readShowToc)
+  const [style, setStyleState] = useState<AppStyle>(() => {
+    const next = readStyle()
+    if (typeof document !== 'undefined') applyStyle(next)
+    return next
+  })
+
+  useEffect(() => {
+    applyStyle(style)
+    persistStyle(style)
+  }, [style])
 
   useEffect(() => {
     persistShowToc(showToc)
@@ -68,9 +86,11 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         fontSize,
         typeface,
         showToc,
+        style,
         setFontSize: setFontSizeState,
         setTypeface: setTypefaceState,
         setShowToc: setShowTocState,
+        setStyle: setStyleState,
       }}
     >
       {children}

@@ -3,11 +3,14 @@ import { describe, it } from 'node:test'
 
 import {
   FONT_SIZES,
+  STYLES,
   TYPEFACES,
   applyFontSize,
+  applyStyle,
   applyTypeface,
   fontSizeCustomProperties,
   parseFontSize,
+  parseStyle,
   parseTypeface,
   typefaceCustomProperties,
 } from './appearance.ts'
@@ -119,5 +122,27 @@ describe('applyTypeface', () => {
     assert.equal(target.dataset.typeface, 'literata')
     assert.equal(set.get('--font-sans'), typefaceCustomProperties('literata')['--font-sans'])
     assert.equal(set.get('--font-heading'), typefaceCustomProperties('literata')['--font-heading'])
+  })
+})
+
+describe('parseStyle', () => {
+  it('defaults unknown or empty values to classic', () => {
+    assert.equal(parseStyle(null), 'classic')
+    assert.equal(parseStyle(''), 'classic')
+    assert.equal(parseStyle('frosted'), 'classic')
+  })
+
+  it('accepts each style id', () => {
+    for (const style of STYLES) assert.equal(parseStyle(style.id), style.id)
+  })
+})
+
+describe('applyStyle', () => {
+  it('writes the style to the root data attribute', () => {
+    const target = { dataset: {} as { style?: string } }
+    applyStyle('glass', target)
+    assert.equal(target.dataset.style, 'glass')
+    applyStyle('nope' as never, target)
+    assert.equal(target.dataset.style, 'classic')
   })
 })

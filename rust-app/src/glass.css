@@ -1,0 +1,137 @@
+/*
+ * Glass: the window sits on a field of brushed steel, and every surface on
+ * top of it is frosted glass. Surfaces stay mostly opaque so text keeps its
+ * contrast; the field only tints and glows through them.
+ *
+ * It is opt-in: every rule is scoped to <html data-style="glass">, which
+ * lib/appearance.ts sets from the Style choice in Settings.
+ */
+
+:root[data-style='glass'] {
+  /* Brushed steel: one cool blue-gray, lit by soft white glare and diagonal
+     sheen bands, the way light slides across polished metal. */
+  --glass-field:
+    radial-gradient(60% 50% at 18% 0%, rgb(255 255 255 / .95), transparent 70%),
+    radial-gradient(45% 40% at 88% 100%, rgb(255 255 255 / .6), transparent 70%),
+    linear-gradient(118deg,
+      transparent 22%, rgb(255 255 255 / .28) 30%, transparent 38%,
+      transparent 58%, rgb(255 255 255 / .18) 64%, transparent 70%),
+    linear-gradient(160deg, #c9d1db 0%, #aeb9c6 45%, #c4ccd6 70%, #9eaab8 100%);
+  /* The shell (title bar, menu) is a thin veil; panels are thicker frost. */
+  --sidebar: color-mix(in oklab, #ffffff 18%, transparent);
+  --glass-panel: color-mix(in oklab, #fbfbfc 66%, transparent);
+  --glass-card: color-mix(in oklab, #ffffff 62%, transparent);
+  --glass-pop: color-mix(in oklab, #ffffff 78%, transparent);
+  --glass-row: color-mix(in oklab, #ffffff 70%, transparent);
+  --glass-edge: rgb(255 255 255 / .7);
+  --glass-line: rgb(24 24 27 / .08);
+  --glass-shine: inset 0 1px 0 rgb(255 255 255 / .75);
+  --glass-blur: blur(28px) saturate(170%);
+  --border: rgb(24 24 27 / .09);
+  --sidebar-accent: rgb(255 255 255 / .55);
+  --muted: rgb(24 24 27 / .05);
+  --accent: rgb(24 24 27 / .06);
+  --secondary: rgb(24 24 27 / .05);
+}
+
+:root[data-style='glass'].dark {
+  /* Gunmetal: the same steel in shadow, with faint white sheen. */
+  --glass-field:
+    radial-gradient(60% 50% at 18% 0%, rgb(205 218 232 / .22), transparent 70%),
+    radial-gradient(45% 40% at 88% 100%, rgb(205 218 232 / .12), transparent 70%),
+    linear-gradient(118deg,
+      transparent 22%, rgb(220 230 242 / .05) 30%, transparent 38%,
+      transparent 58%, rgb(220 230 242 / .035) 64%, transparent 70%),
+    linear-gradient(160deg, #2a3038 0%, #1b2027 45%, #252b33 70%, #14181d 100%);
+  --sidebar: color-mix(in oklab, #0d0d10 34%, transparent);
+  --glass-panel: color-mix(in oklab, #141417 60%, transparent);
+  --glass-card: color-mix(in oklab, #232328 52%, transparent);
+  --glass-pop: color-mix(in oklab, #1c1c20 80%, transparent);
+  --glass-row: rgb(255 255 255 / .09);
+  --glass-edge: rgb(255 255 255 / .1);
+  --glass-line: rgb(255 255 255 / .08);
+  --glass-shine: inset 0 1px 0 rgb(255 255 255 / .07);
+  --border: rgb(255 255 255 / .08);
+  --sidebar-accent: rgb(255 255 255 / .08);
+  --muted: rgb(255 255 255 / .06);
+  --accent: rgb(255 255 255 / .08);
+  --secondary: rgb(255 255 255 / .06);
+}
+
+/* The color field, fixed behind everything. */
+:root[data-style='glass'], :root[data-style='glass'] body { background: var(--glass-field) fixed; background-color: #b8c2ce; }
+:root[data-style='glass'].dark, :root[data-style='glass'].dark body { background-color: #1b2027; }
+
+/* Shell: transparent so the field shows through, under a faint veil. */
+:root[data-style='glass'] [data-slot='sidebar-wrapper'] { background: var(--sidebar) !important; }
+:root[data-style='glass'] .titlebar { background: transparent !important; }
+:root[data-style='glass'] [data-slot='sidebar-inner'] { background: transparent !important; }
+
+/* The main panel: thick frost with a lit top edge. */
+:root[data-style='glass'] [data-slot='sidebar-inset'] {
+  background: var(--glass-panel) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge) !important;
+  box-shadow: var(--glass-shine), var(--float) !important;
+}
+
+/* Selected rows, tabs and segments: a brighter pane of glass. */
+:root[data-style='glass'] .workspace-tab[data-active],
+:root[data-style='glass'] [data-slot='sidebar-menu-button'][data-active='true'],
+:root[data-style='glass'] .settings-nav-item.is-active,
+:root[data-style='glass'] .segmented [data-slot='toggle-group-item'][data-state='on'] {
+  background: var(--glass-row);
+  box-shadow: var(--glass-shine), var(--raise), 0 0 0 1px var(--glass-line);
+}
+
+/* Cards and inputs on the panel. */
+:root[data-style='glass'] .library-card,
+:root[data-style='glass'] .continue-note,
+:root[data-style='glass'] .library-search[data-slot='input-group'],
+:root[data-style='glass'] .workspace-search[data-slot='button'],
+:root[data-style='glass'] .library-page[aria-current='page'] {
+  background: var(--glass-card);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shine), var(--raise);
+}
+:root[data-style='glass'] .library-card:hover,
+:root[data-style='glass'] .continue-note:hover { box-shadow: var(--glass-shine), var(--float); }
+
+/* Floating layers: menus, popovers, tooltips, dialogs and the mobile sheet. */
+:root[data-style='glass'] :is(
+  [data-slot='dialog-content'],
+  [data-slot='popover-content'],
+  [data-slot='dropdown-menu-content'],
+  [data-slot='context-menu-content'],
+  [data-slot='select-content'],
+  [data-slot='sheet-content'],
+  [data-slot='sidebar'][data-mobile='true']
+) {
+  background: var(--glass-pop) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-edge);
+  box-shadow: var(--glass-shine), var(--float);
+}
+:root[data-style='glass'] [data-slot='dialog-content'] [data-slot='command'] { background: transparent; }
+
+/* Dim and blur whatever sits behind a dialog. */
+:root[data-style='glass'] [data-slot='dialog-overlay'],
+:root[data-style='glass'] [data-slot='sheet-overlay'] {
+  background: rgb(10 10 14 / .18);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Fullscreen notes take the panel's frost rather than a flat fill. */
+:root[data-style='glass'] .note-fullscreen {
+  background: var(--glass-panel) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-style='glass'] { --glass-panel: #f9f9f9; --glass-pop: #ffffff; --glass-card: #ffffff; --sidebar: #eeeeef; }
+  :root[data-style='glass'].dark { --glass-panel: #161618; --glass-pop: #1e1e21; --glass-card: #1c1c1f; --sidebar: #0f0f11; }
+}
