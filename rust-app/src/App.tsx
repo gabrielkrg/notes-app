@@ -1769,7 +1769,7 @@ function Article({
               </Tooltip>
             )}
             {onDelete && !editing && (
-              <Button variant="outline" size="sm" onClick={onDelete}>
+              <Button variant="destructive" size="sm" onClick={onDelete}>
                 <Trash2 />
                 Delete
               </Button>

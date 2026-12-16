@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 
+import { Check, Copy } from '@/components/icons'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -26,6 +27,7 @@ export function DeleteNoteDialog({
   const [typed, setTyped] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [copied, setCopied] = useState(false)
   const isFolder = target?.kind === 'folder'
   const expectedNames = target?.kind === 'folder'
     ? target.expectedNames || (target.name ? [target.name] : [])
@@ -39,7 +41,24 @@ export function DeleteNoteDialog({
     setTyped('')
     setError('')
     setBusy(false)
+    setCopied(false)
   }, [open, target?.kind === 'folder' ? target.path : target?.file])
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+
+  async function copyName() {
+    if (!target?.name) return
+    try {
+      await navigator.clipboard.writeText(target.name)
+      setCopied(true)
+    } catch {
+      setError('Could not copy the folder name')
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -78,17 +97,30 @@ export function DeleteNoteDialog({
             </DialogDescription>
           </DialogHeader>
           {isFolder && (
-            <label className="grid gap-1.5">
-              <span className="text-xs font-medium text-muted-foreground">
-                Type <span className="font-mono text-foreground">{target?.name}</span> to confirm
-              </span>
+            <div className="grid gap-1.5">
+              <div className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                <label htmlFor="delete-folder-confirm">
+                  Type <span className="font-mono text-foreground">{target?.name}</span> to confirm
+                </label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={copyName}
+                  aria-label={copied ? 'Folder name copied' : 'Copy folder name'}
+                  title={copied ? 'Copied' : 'Copy folder name'}
+                >
+                  {copied ? <Check /> : <Copy />}
+                </Button>
+              </div>
               <Input
+                id="delete-folder-confirm"
                 autoFocus
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
                 placeholder={target?.name || 'Folder name'}
               />
-            </label>
+            </div>
           )}
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
