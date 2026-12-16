@@ -125,3 +125,17 @@ export function starterForType(type: NoteFileType, title: string): string {
   if (type === 'text') return starterText({ title })
   return starterMarkdown({ title })
 }
+
+// The file contents for a new note written before it had a name: markdown gets
+// the usual title frontmatter unless the draft already has its own.
+export function draftNoteRaw(type: NoteFileType, title: string, draft: string): string {
+  const body = String(draft || '')
+  if (type !== 'markdown' || /^---\r?\n/.test(body)) return body
+  const heading = String(title || '').trim() || 'Untitled'
+  return `---
+title: ${yamlString(heading)}
+nav: ${yamlString(heading)}
+---
+
+${body.replace(/^\s*\n/, '')}`
+}

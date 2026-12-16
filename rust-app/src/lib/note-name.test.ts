@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
+  draftNoteRaw,
   fileKind,
   isNoteFile,
   nextUntitledName,
@@ -121,5 +122,23 @@ describe('starters', () => {
     assert.match(starterForType('js', 'Main'), /\/\/ Main/)
     assert.match(starterForType('markdown', 'Queues'), /^---\n/)
     assert.equal(starterForType('text', 'Queues'), 'Queues\n\n')
+  })
+})
+
+describe('draftNoteRaw', () => {
+  it('adds title frontmatter to a markdown draft', () => {
+    assert.equal(
+      draftNoteRaw('markdown', 'Time and space', '\nSome thoughts\n'),
+      '---\ntitle: Time and space\nnav: Time and space\n---\n\nSome thoughts\n',
+    )
+  })
+
+  it('keeps frontmatter the draft already has', () => {
+    const raw = '---\ntitle: Mine\n---\n\nBody\n'
+    assert.equal(draftNoteRaw('markdown', 'Other', raw), raw)
+  })
+
+  it('writes a text draft as is', () => {
+    assert.equal(draftNoteRaw('text', 'Groceries', 'eggs\nmilk\n'), 'eggs\nmilk\n')
   })
 })

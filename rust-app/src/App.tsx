@@ -140,6 +140,28 @@ import {
 } from './content.ts'
 
 type CreateState = { kind: NoteKind; parent: string }
+// A new note being written before it has a name or a file.
+type PendingNote = { parent: string }
+// The save dialog for a pending note. `leaving` is set when it opened because
+// the note is being left (it then offers Discard); `then` runs, unguarded, once
+// the note is saved or discarded.
+type SavePending = { leaving: boolean; then?: () => void }
+
+function pendingNotePage(parent: string): NotePage {
+  return {
+    file: parent ? `${parent}/untitled.md` : 'untitled.md',
+    raw: '',
+    route: '',
+    title: 'New note',
+    navLabel: 'New note',
+    isIndex: false,
+    order: 0,
+    focus: '',
+    cue: [],
+    body: '',
+    blurb: '',
+  }
+}
 
 const PAGE_SHELL = 'mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8'
 const LAST_KEY = storageKey('last')
@@ -178,6 +200,8 @@ export default function App() {
   const [bookmarksOpen, setBookmarksOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [createState, setCreateState] = useState<CreateState | null>(null)
+  const [pendingNote, setPendingNote] = useState<PendingNote | null>(null)
+  const [savePending, setSavePending] = useState<SavePending | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null)
   const [editing, setEditing] = useState(false)
@@ -291,9 +315,9 @@ export default function App() {
   }, [page?.file, page?.raw])
 
   useEffect(() => {
-    if (!editing || dirty) return
+    if (!editing || dirty || pendingNote) return
     setDraft(page?.raw || '')
-  }, [editing, dirty, page?.file, page?.raw])
+  }, [editing, dirty, pendingNote, page?.file, page?.raw])
 
   useEffect(() => {
     function onKey(event: globalThis.KeyboardEvent) {
@@ -378,7 +402,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [prev, next, route, split, editing, dirty, draft, page, desktop, searchOpen, settingsOpen, bookmarksOpen, shortcutsOpen, showingGraph, canCreateAtRoot, defaultLabel, refreshing])
+  }, [prev, next, route, split, editing, dirty, draft, page, desktop, searchOpen, settingsOpen, bookmarksOpen, shortcutsOpen, showingGraph, canCreateAtRoot, defaultLabel, refreshing, pendingNote])
 
   useEffect(() => {
     return () => chordRef.current?.dispose()
@@ -394,9 +418,37 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', onLeave)
   }, [dirty])
 
-  function confirmLeave() {
+  // Whether the current view may be left now. Leaving a new note that has text
+  // in it opens the save dialog instead; `retry` runs after it is saved or discarded.
+  function confirmLeave(retry?: () => void) {
+    if (pendingNote) {
+      const latest = editorRef.current?.flush?.() ?? draft
+      if (!latest.trim()) {
+        closePendingNote()
+        return true
+      }
+      setDraft(latest)
+      setSavePending({ leaving: true, then: retry })
+      return false
+    }
     if (!dirty) return true
     return window.confirm('Discard unsaved changes?')
+  }
+
+  function closePendingNote() {
+    setPendingNote(null)
+    setSavePending(null)
+    setEditing(false)
+    setDirty(false)
+    setDraft('')
+  }
+
+  function startPendingNote(parent: string, force = false) {
+    if (!force && !confirmLeave(() => startPendingNote(parent, true))) return
+    setPendingNote({ parent })
+    setDraft('')
+    setDirty(false)
+    setEditing(true)
   }
 
   function applyRoutes(nextRoute: string, nextSplit = split) {
@@ -406,7 +458,12 @@ export default function App() {
   }
 
   function go(nextRoute: string) {
-    if (!confirmLeave()) return
+    if (!confirmLeave(() => goNow(nextRoute))) return
+    goNow(nextRoute)
+  }
+
+  function goNow(nextRoute: string) {
+    setPendingNote(null)
     setEditing(false)
     setDirty(false)
     applyRoutes(nextRoute)
@@ -459,6 +516,10 @@ function startEditing() {
 
   function cancelEditing() {
     if (!editing) return
+    if (pendingNote) {
+      confirmLeave()
+      return
+    }
     if (!confirmLeave()) return
     setDraft(page?.raw || '')
     setDirty(false)
@@ -466,6 +527,12 @@ function startEditing() {
   }
 
   async function saveDraft() {
+    if (pendingNote) {
+      const latest = editorRef.current?.flush?.() ?? draft
+      setDraft(latest)
+      if (latest.trim()) setSavePending({ leaving: false })
+      return
+    }
     if (!page || !window.desktop?.writeNote) return
     const latest = editorRef.current?.flush?.() ?? draft
     setDraft(latest)
@@ -552,18 +619,26 @@ function startEditing() {
     setEditing(true)
   }
 
-  async function createQuickNote() {
+  function createQuickNote() {
     if (!window.desktop?.createNote) return
-    if (!confirmLeave()) return
-    try {
-      const created = await window.desktop.createNote({
-        parent: defaultLabel,
-        type: 'markdown',
-      })
-      await handleCreated(created)
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Could not create that note')
+    startPendingNote(defaultLabel)
+  }
+
+  async function handlePendingSaved(created: CreatedNote) {
+    const { leaving = false, then } = savePending || {}
+    setPendingNote(null)
+    setSavePending(null)
+    if (then) {
+      // Saved on the way to somewhere else: go on there.
+      setEditing(false)
+      setDirty(false)
+      setDraft('')
+      await reloadNotes()
+      then()
+      return
     }
+    await handleCreated(created)
+    if (leaving) setEditing(false)
   }
 
   function requestDelete(target: DeleteTarget) {
@@ -726,8 +801,12 @@ function startEditing() {
             roots={roots}
             githubLabels={content.githubLabels}
             onCreate={(next: CreateState) => {
-              if (!confirmLeave()) return
               if (isGithubVirtualPath(next.parent, content.githubLabels)) return
+              if (next.kind === 'note') {
+                startPendingNote(next.parent || defaultLabel)
+                return
+              }
+              if (!confirmLeave()) return
               setCreateState({
                 ...next,
                 parent: next.parent || defaultLabel,
@@ -788,6 +867,30 @@ function startEditing() {
                       Open Settings and point the app at a smaller folder of notes.
                     </p>
                   </div>
+                ) : pendingNote ? (
+                  <Article
+                    page={pendingNotePage(pendingNote.parent)}
+                    files={previewFiles}
+                    folder={null}
+                    section={null}
+                    prev={null}
+                    next={null}
+                    onGo={go}
+                    desktop={desktop}
+                    notesRoots={roots}
+                    editing
+                    draft={draft}
+                    dirty={Boolean(draft.trim())}
+                    saving={false}
+                    onDraftChange={(value: string) => {
+                      setDraft(value)
+                      setDirty(Boolean(value.trim()))
+                    }}
+                    onEdit={() => {}}
+                    onCancel={cancelEditing}
+                    editorRef={editorRef}
+                    onSave={saveDraft}
+                  />
                 ) : !page ? (
                   <Dashboard
                     key={route}
@@ -949,6 +1052,25 @@ function startEditing() {
             parent={createState?.parent || ''}
             rootParent={defaultLabel}
             onCreated={handleCreated}
+          />
+          <CreateNoteDialog
+            open={Boolean(savePending && pendingNote)}
+            onOpenChange={(open: boolean) => {
+              if (!open) setSavePending(null)
+            }}
+            parent={pendingNote?.parent || ''}
+            rootParent={defaultLabel}
+            draft={draft}
+            onCreated={(created: CreatedNote) => void handlePendingSaved(created)}
+            onDiscard={
+              savePending?.leaving
+                ? () => {
+                    const then = savePending.then
+                    closePendingNote()
+                    then?.()
+                  }
+                : undefined
+            }
           />
           <DeleteNoteDialog
             open={Boolean(deleteTarget)}

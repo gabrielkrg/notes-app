@@ -34,7 +34,7 @@ npm run desktop
 Desktop only:
 
 - Edit and save notes in the app.
-- New note / new folder from the sidebar (right-click).
+- New note / new folder from the sidebar (right-click). A new note (sidebar or `Ctrl+N`) opens as an unsaved draft; Save asks for its name and whether it is Markdown or Text. Leaving a draft with text in it asks the same, with a Discard option.
 - Delete a note or folder.
 - **Settings** — attach one or more folders of notes. Each folder is a top-level group.
 - `Ctrl+K` then `Ctrl+O` — pick a folder to attach.

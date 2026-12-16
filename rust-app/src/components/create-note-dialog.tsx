@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import type { CreatedNote } from '@/lib/desktop.ts'
-import type { NoteFileType, NoteKind } from '@/lib/note-name.ts'
+import { draftNoteRaw, type NoteFileType, type NoteKind } from '@/lib/note-name.ts'
 
 const NOTE_TYPES: { id: NoteFileType; label: string }[] = [
   { id: 'markdown', label: 'Markdown' },
@@ -20,6 +20,8 @@ const NOTE_TYPES: { id: NoteFileType; label: string }[] = [
   { id: 'css', label: 'CSS' },
   { id: 'js', label: 'JavaScript' },
 ]
+
+const DRAFT_TYPES = NOTE_TYPES.filter((item) => item.id === 'markdown' || item.id === 'text')
 
 function typeDescription(type: NoteFileType): string {
   if (type === 'text') return 'Creates a text file. The app shows the contents in the app font, without markdown formatting.'
@@ -36,6 +38,8 @@ export function CreateNoteDialog({
   parent = '',
   rootParent = '',
   onCreated,
+  draft,
+  onDiscard,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -43,12 +47,18 @@ export function CreateNoteDialog({
   parent?: string
   rootParent?: string
   onCreated?: (created: CreatedNote) => void
+  /** Set to save an unsaved draft: the note is created with this text. */
+  draft?: string
+  /** Offered beside Cancel when saving a draft, to throw it away. */
+  onDiscard?: () => void
 }) {
   const [name, setName] = useState('')
   const [type, setType] = useState<NoteFileType>('markdown')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const isFolder = kind === 'folder'
+  const savingDraft = !isFolder && draft !== undefined
+  const types = savingDraft ? DRAFT_TYPES : NOTE_TYPES
 
   useEffect(() => {
     if (!open) return
@@ -64,9 +74,14 @@ export function CreateNoteDialog({
     setBusy(true)
     setError('')
     try {
-      const created = isFolder
+      let created = isFolder
         ? await window.desktop.createFolder({ parent, name })
         : await window.desktop.createNote({ parent, name, type })
+      if (savingDraft) {
+        const raw = draftNoteRaw(type, name, draft)
+        await window.desktop.writeNote(created.file, raw)
+        created = { ...created, raw }
+      }
       onCreated?.(created)
       onOpenChange(false)
     } catch (err) {
@@ -81,18 +96,20 @@ export function CreateNoteDialog({
       <DialogContent className="sm:max-w-md">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>{isFolder ? 'New folder' : 'New note'}</DialogTitle>
+            <DialogTitle>{isFolder ? 'New folder' : savingDraft ? 'Save note' : 'New note'}</DialogTitle>
             <DialogDescription>
               {isFolder
                 ? 'Creates a folder with an index.md so it shows up in the sidebar.'
-                : typeDescription(type)}
+                : savingDraft
+                  ? `Saves the note as a ${type === 'text' ? 'text' : 'markdown'} file.`
+                  : typeDescription(type)}
             </DialogDescription>
           </DialogHeader>
           {!isFolder && (
             <fieldset className="grid gap-1.5">
               <legend className="text-xs font-medium text-muted-foreground">Type</legend>
               <div className="flex flex-wrap gap-1 rounded-lg border p-0.5">
-                {NOTE_TYPES.map((item) => (
+                {types.map((item) => (
                   <Button
                     key={item.id}
                     type="button"
@@ -121,11 +138,16 @@ export function CreateNoteDialog({
           </p>
           {error && <p className="text-sm text-destructive">{error}</p>}
           <DialogFooter>
+            {onDiscard && (
+              <Button type="button" variant="ghost" className="sm:mr-auto" onClick={onDiscard}>
+                Discard
+              </Button>
+            )}
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy || !name.trim()}>
-              {busy ? 'Creating…' : 'Create'}
+              {savingDraft ? (busy ? 'Saving…' : 'Save') : busy ? 'Creating…' : 'Create'}
             </Button>
           </DialogFooter>
         </form>
