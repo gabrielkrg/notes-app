@@ -2,7 +2,7 @@
 
 The Notes desktop app with a Rust backend and Tauri 2 shell. The existing React interface is retained to preserve its editing and reading features. Electron and the Node runtime are removed from the desktop app. Node is needed only to build the interface.
 
-This is the only desktop implementation. The browser and Android app live in `../app`. The Electron desktop implementation has been removed. Existing notes open without conversion, but preferences from old Electron installs are not automatically migrated. Attach your existing notes folders in Settings.
+This is the only implementation; the browser, Android, and Electron apps have been removed. Existing notes open without conversion, but preferences from old Electron installs are not automatically migrated. Attach your existing notes folders in Settings.
 
 ## Run
 
@@ -25,7 +25,7 @@ npm run build                    # platform packages
 npm run build -- --no-bundle      # standalone release executable
 ```
 
-The executable is `src-tauri/target/release/notes-rust` (`.exe` on Windows). Packages land in `src-tauri/target/release/bundle/`. Build and sign on the target platform. This folder currently targets desktop; the original app's Android project remains in `../app/android`.
+The executable is `src-tauri/target/release/notes-rust` (`.exe` on Windows). Packages land in `src-tauri/target/release/bundle/`. Build and sign on the target platform.
 
 Linux AppImages bundle GStreamer for read-aloud audio. Use the root
 `npm run desktop:build:linux` command, which locates GStreamer's helper tools

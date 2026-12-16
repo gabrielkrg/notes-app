@@ -109,7 +109,7 @@ There are two shadow tokens. `--raise` is a 1–2px offset for resting surfaces 
 
 The toolbar search has a visible text label and platform-aware shortcut on desktop; phones show the search icon. Palette options show miniature page previews, a selected outline, and a check. Reading typeface uses a native select and a live prose preview. Settings categories are Appearance, Reading, and Library; changes save immediately. Empty searches provide a recovery hint.
 
-Markdown and text notes on desktop browsers and the desktop app show a compact
+Markdown and text notes in the app show a compact
 read-aloud group below the heading. Use the existing small outline button for
 Read aloud / Pause / Resume, a ghost Stop button during playback, and a native
 speed select. Once started, the controls float at the bottom right, stacked above the quick-actions dock, through
