@@ -9,6 +9,8 @@ import {
   formatSidebarWidth,
   loadSidebarWidth,
   saveSidebarWidth,
+  loadSidebarOpen,
+  saveSidebarOpen,
   widthFromPointer,
 } from './sidebar-width.ts'
 
@@ -68,3 +70,19 @@ function memoryStorage() {
     },
   }
 }
+
+describe('sidebar open storage', () => {
+  it('round-trips the open state', () => {
+    const storage = memoryStorage()
+    saveSidebarOpen(storage, false)
+    assert.equal(loadSidebarOpen(storage), false)
+    saveSidebarOpen(storage, true)
+    assert.equal(loadSidebarOpen(storage), true)
+  })
+
+  it('falls back when nothing is stored', () => {
+    const storage = memoryStorage()
+    assert.equal(loadSidebarOpen(storage), true)
+    assert.equal(loadSidebarOpen(storage, false), false)
+  })
+})

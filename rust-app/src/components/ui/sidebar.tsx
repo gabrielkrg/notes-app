@@ -29,13 +29,13 @@ import {
   clampSidebarWidth,
   formatSidebarWidth,
   isSidebarDrag,
+  loadSidebarOpen,
   loadSidebarWidth,
+  saveSidebarOpen,
   saveSidebarWidth,
   widthFromPointer,
 } from "@/lib/sidebar-width.ts"
 
-const SIDEBAR_COOKIE_NAME = "sidebar_state"
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
 const SIDEBAR_WIDTH_MOBILE = "18rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
@@ -101,7 +101,9 @@ function SidebarProvider({
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
-  const [_open, _setOpen] = React.useState(defaultOpen)
+  const [_open, _setOpen] = React.useState(() =>
+    typeof window === "undefined" ? defaultOpen : loadSidebarOpen(window.localStorage, defaultOpen)
+  )
   const open = openProp ?? _open
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
@@ -112,8 +114,12 @@ function SidebarProvider({
         _setOpen(openState)
       }
 
-      // This sets the cookie to keep the sidebar state.
-      document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`
+      // Remember whether the sidebar was left open across restarts.
+      try {
+        saveSidebarOpen(window.localStorage, openState)
+      } catch {
+        /* ignore */
+      }
     },
     [setOpenProp, open]
   )

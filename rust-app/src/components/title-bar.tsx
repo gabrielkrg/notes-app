@@ -15,7 +15,7 @@ export type TabView = {
 
 /**
  * The title bar's left end. While the sidebar is open it lines up with it and
- * holds search and the sidebar toggle; when the sidebar is hidden it shrinks to
+ * holds the sidebar toggle and search; when the sidebar is hidden it shrinks to
  * two icon buttons.
  */
 export function TitleBarSidebarZone({ onSearch }: { onSearch: () => void }) {
@@ -25,20 +25,20 @@ export function TitleBarSidebarZone({ onSearch }: { onSearch: () => void }) {
     <div className={cn('titlebar-zone flex shrink-0 items-center gap-1.5', wide && 'is-wide')}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <SearchTrigger onOpen={onSearch} className={wide ? 'is-sidebar' : 'is-compact'} />
-        </TooltipTrigger>
-        <TooltipContent>
-          Search notes
-          <ShortcutHint />
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
           <SidebarTrigger />
         </TooltipTrigger>
         <TooltipContent>
           {wide ? 'Hide sidebar' : 'Show sidebar'}
           <ShortcutHint keyLabel="B" />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <SearchTrigger onOpen={onSearch} className={wide ? 'is-sidebar' : 'is-compact'} />
+        </TooltipTrigger>
+        <TooltipContent>
+          Search notes
+          <ShortcutHint />
         </TooltipContent>
       </Tooltip>
     </div>

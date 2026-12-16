@@ -50,3 +50,23 @@ export function widthFromPointer(startRem: number, deltaPx: number, remInPx: num
 export function isSidebarDrag(deltaPx: number, threshold = SIDEBAR_DRAG_THRESHOLD_PX) {
   return Math.abs(deltaPx) >= threshold
 }
+
+function openKey() {
+  return storageKey('sidebar-open')
+}
+
+/** Whether the sidebar was left open; defaults to open when nothing is stored. */
+export function loadSidebarOpen(storage: StorageLike, fallback = true) {
+  try {
+    const raw = storage.getItem(openKey())
+    if (raw === 'true') return true
+    if (raw === 'false') return false
+    return fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function saveSidebarOpen(storage: StorageLike, open: boolean) {
+  storage.setItem(openKey(), String(open))
+}
