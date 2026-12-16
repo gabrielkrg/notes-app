@@ -62,6 +62,8 @@ import {
   Tick02Icon,
   MinusSignSquareIcon,
   VolumeHighIcon,
+  ShapesIcon,
+  TextFontIcon,
 } from '@hugeicons/core-free-icons'
 
 export type IconProps = Omit<HugeiconsIconProps, 'icon'>
@@ -124,6 +126,8 @@ export const Save = icon(FloppyDiskIcon, 'Save')
 export const Search = icon(Search01Icon, 'Search')
 export const SearchIcon = icon(Search01Icon, 'SearchIcon')
 export const Settings = icon(Settings01Icon, 'Settings')
+export const Shapes = icon(ShapesIcon, 'Shapes')
+export const TypeIcon = icon(TextFontIcon, 'TypeIcon')
 export const SlidersHorizontal = icon(SlidersHorizontalIcon, 'SlidersHorizontal')
 export const Square = icon(StopIcon, 'Square')
 export const SquareArrowOutUpRight = icon(LinkSquare02Icon, 'SquareArrowOutUpRight')

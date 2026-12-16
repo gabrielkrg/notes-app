@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Folder, FolderOpen, Monitor, Moon, BookOpen, Palette, RefreshCw, Search, SlidersHorizontal, Sun, Trash2 } from '@/components/icons'
+import { BookOpen, Check, Folder, FolderOpen, Keyboard, Monitor, Moon, Palette, RefreshCw, Search, Shapes, SlidersHorizontal, Sun, Trash2, TypeIcon } from '@/components/icons'
 
 import { GithubMark } from '@/components/github-mark.tsx'
 import { Button } from '@/components/ui/button'
@@ -28,9 +28,25 @@ import { useAppearance } from '@/lib/appearance-provider.tsx'
 import { HIGHLIGHT_COLORS } from '@/lib/highlight.ts'
 import { useHighlight } from '@/lib/highlight-provider.tsx'
 import { useTheme, type Theme } from '@/lib/theme'
+import { ShortcutsList } from '@/components/shortcuts-list.tsx'
+import {
+  ACCENTS,
+  MAX_RADIUS,
+  MAX_UI_SCALE,
+  MIN_UI_SCALE,
+  NEUTRAL_LIGHT,
+  PALETTES,
+  RADIUS_PRESETS,
+  UI_FONTS,
+  UI_SCALE_PRESETS,
+  paletteEntry,
+  type Layout,
+  type Palette as PaletteDef,
+} from '@/lib/shell-style.ts'
 import { cn } from '@/lib/utils'
 
-type SectionId = 'general' | 'reading' | 'library'
+
+export type SectionId = 'theme' | 'shape' | 'typography' | 'reading' | 'library' | 'shortcuts'
 
 const SECTIONS: {
   id: SectionId
@@ -38,35 +54,17 @@ const SECTIONS: {
   icon: typeof SlidersHorizontal
   keywords: string[]
 }[] = [
-  {
-    id: 'general',
-    label: 'Appearance',
-    icon: Palette,
-    keywords: [
-      'appearance',
-      'theme',
-      'highlight',
-      'color',
-      'dark',
-      'light',
-      'system',
-      'font',
-      'typeface',
-      'size',
-      'plex',
-      'source',
-      'newsreader',
-      'jetbrains',
-      'mono',
-    ],
-  },
-  { id: 'reading', label: 'Reading', icon: BookOpen, keywords: ['font', 'typeface', 'size', 'text', 'highlight', 'reading', 'outline', 'contents', 'on this page', 'toc'] },
+  { id: 'theme', label: 'Theme', icon: Palette, keywords: ['appearance', 'theme', 'palette', 'color', 'colour', 'primary', 'accent', 'dark', 'light', 'system', 'midnight', 'graphite', 'nord', 'dusk', 'forest', 'daylight'] },
+  { id: 'shape', label: 'Shape', icon: Shapes, keywords: ['shape', 'corner', 'radius', 'round', 'square', 'floating', 'boxed', 'layout', 'panel', 'gap', 'shadow'] },
+  { id: 'typography', label: 'Typography', icon: TypeIcon, keywords: ['typography', 'interface', 'font', 'size', 'scale', 'zoom', 'jetbrains', 'plex', 'grotesk', 'mono'] },
+  { id: 'reading', label: 'Reading', icon: BookOpen, keywords: ['font', 'typeface', 'size', 'text', 'highlight', 'reading', 'outline', 'contents', 'on this page', 'toc', 'literata', 'merriweather', 'source', 'newsreader'] },
   {
     id: 'library',
     label: 'Library',
     icon: FolderOpen,
     keywords: ['folder', 'notes', 'path', 'root', 'default', 'markdown', 'html', 'css', 'javascript', 'files', 'github', 'repo', 'token', 'sync'],
   },
+  { id: 'shortcuts', label: 'Shortcuts', icon: Keyboard, keywords: ['shortcuts', 'keyboard', 'keys', 'hotkeys', 'bindings'] },
 ]
 
 const APPEARANCE: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -85,14 +83,17 @@ export function SettingsDialog({
   onOpenChange,
   onSaved,
   githubError = '',
+  section,
+  onSectionChange: setSection,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  section: SectionId
+  onSectionChange: (section: SectionId) => void
   onSaved?: (roots?: string[]) => void | Promise<void>
   githubError?: string
 }) {
   const desktop = isDesktop()
-  const [section, setSection] = useState<SectionId>('general')
   const [query, setQuery] = useState('')
   const [roots, setRoots] = useState<string[]>([])
   const [defaultRoot, setDefaultRoot] = useState('')
@@ -113,7 +114,6 @@ export function SettingsDialog({
   useEffect(() => {
     if (!open) {
       setQuery('')
-      setSection('general')
       setError('')
       setTokenDraft('')
       setRepoDraft('')
@@ -143,7 +143,7 @@ export function SettingsDialog({
   useEffect(() => {
     if (filtered.some((item) => item.id === section)) return
     if (filtered[0]) setSection(filtered[0].id)
-  }, [filtered, section])
+  }, [filtered, section, setSection])
 
   async function persist(next: string[]) {
     if (!window.desktop?.setNotesRoots) return
@@ -283,7 +283,7 @@ export function SettingsDialog({
       >
         <DialogTitle className="sr-only">Settings</DialogTitle>
         <DialogDescription className="sr-only">
-          Appearance, font size, color theme, highlight color, notes folders, and GitHub repositories.
+          Theme, shape, typography, reading, notes folders, GitHub repositories, and keyboard shortcuts.
         </DialogDescription>
         <div className="flex h-full min-h-0 flex-1 max-sm:flex-col">
           <aside className="settings-navigation flex w-full shrink-0 flex-col gap-5 border-b bg-sidebar p-5 sm:w-52 sm:border-r sm:border-b-0">
@@ -333,8 +333,11 @@ export function SettingsDialog({
           <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
             <div className="settings-pane grid gap-8 p-8 pt-10">
               {!filtered.length && <p className="text-sm text-muted-foreground">No settings found. Try “theme”, “font”, or “folder”.</p>}
-              {filtered.length > 0 && section === 'general' && <GeneralPane />}
-              {filtered.length > 0 && section === 'reading' && <GeneralPane reading />}
+              {filtered.length > 0 && section === 'theme' && <ThemePane />}
+              {filtered.length > 0 && section === 'shape' && <ShapePane />}
+              {filtered.length > 0 && section === 'typography' && <TypographyPane />}
+              {filtered.length > 0 && section === 'reading' && <ReadingPane />}
+              {filtered.length > 0 && section === 'shortcuts' && <ShortcutsPane />}
               {filtered.length > 0 && section === 'library' && (
                 <LibraryPane
                   desktop={desktop}
@@ -367,57 +370,348 @@ export function SettingsDialog({
   )
 }
 
-function GeneralPane({ reading = false }: { reading?: boolean }) {
+function resolvedDark(theme: Theme): boolean {
+  if (theme !== 'system') return theme === 'dark'
+  return typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+function PaneHeader({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <header className="grid gap-1">
+      <h2 className="settings-pane-title">{title}</h2>
+      <p className="text-sm text-muted-foreground">{children}</p>
+    </header>
+  )
+}
+
+function SettingBlock({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-0.5">
+        <h3 className="settings-block-title text-sm font-semibold">{title}</h3>
+        {hint && <p className="text-[12.5px] text-muted-foreground">{hint}</p>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function ActiveMark() {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-primary">
+      <Check className="size-3" />
+      Active
+    </span>
+  )
+}
+
+function PalettePreview({ palette, dark }: { palette: PaletteDef; dark: boolean }) {
+  const c = palette.mode === null && !dark ? NEUTRAL_LIGHT : palette.colors
+  return (
+    <div className="palette-preview" style={{ background: c.sidebar }}>
+      <div className="grid content-start gap-1.5 pt-1">
+        {[c.primary, c.ring, c.dim].map((dot, i) => (
+          <span key={i} className="size-1.5 rounded-full" style={{ background: dot }} />
+        ))}
+      </div>
+      <div className="palette-preview-panel" style={{ background: c.background, borderColor: c.border }}>
+        <span className="h-1.5 w-2/5 rounded-full" style={{ background: c.text }} />
+        <span className="h-1 w-3/5 rounded-full" style={{ background: c.dim }} />
+        <span className="mt-auto ml-auto h-2.5 w-1/4 rounded-full" style={{ background: c.primary }} />
+      </div>
+    </div>
+  )
+}
+
+function ThemePane() {
   const { theme, setTheme } = useTheme()
+  const { shell, setShell } = useAppearance()
+  const dark = resolvedDark(theme)
+  const active = paletteEntry(shell.palette)
+  const hidden = active.mode !== null && (active.mode === 'dark') !== dark
+  const themePrimary = active.mode === null && !dark ? NEUTRAL_LIGHT.primary : active.colors.primary
+
+  return (
+    <section className="grid gap-8">
+      <PaneHeader title="Theme">Colours for the whole app. Changes are saved automatically.</PaneHeader>
+
+      <SettingBlock title="Color mode" hint="System follows your desktop's light or dark setting.">
+        <ToggleGroup
+          type="single"
+          size="sm"
+          spacing={0}
+          aria-label="Color mode"
+          value={theme}
+          onValueChange={(value) => value && setTheme(value as Theme)}
+          className="segmented justify-self-start"
+        >
+          {APPEARANCE.map((option) => {
+            const Icon = option.icon
+            return (
+              <ToggleGroupItem key={option.value} value={option.value} aria-label={option.label} title={option.label}>
+                <Icon />
+                <span>{option.label}</span>
+              </ToggleGroupItem>
+            )
+          })}
+        </ToggleGroup>
+      </SettingBlock>
+
+      <SettingBlock title="Palette" hint="Neutral has a light and a dark look; the others are made for one mode and switch to it.">
+        <div role="radiogroup" aria-label="Palette" className="choice-grid">
+          {PALETTES.map((palette) => {
+            const selected = shell.palette === palette.id
+            return (
+              <button
+                key={palette.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className="choice-card"
+                onClick={() => {
+                  setShell({ palette: palette.id })
+                  if (palette.mode) setTheme(palette.mode)
+                }}
+              >
+                <PalettePreview palette={palette} dark={dark} />
+                <span className="choice-card-label">
+                  <span>{palette.label}</span>
+                  {selected ? <ActiveMark /> : (
+                    <span className="text-[11.5px] text-muted-foreground">
+                      {palette.mode === 'dark' ? 'Dark' : palette.mode === 'light' ? 'Light' : 'Light & dark'}
+                    </span>
+                  )}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {hidden && (
+          <p className="text-[12.5px] text-muted-foreground">
+            {active.label} is a {active.mode} palette, so it shows once Color mode is {active.mode === 'dark' ? 'Dark' : 'Light'}.
+          </p>
+        )}
+      </SettingBlock>
+
+      <SettingBlock title="Primary colour" hint="Fills buttons, marks the active tab and the cursor, and tints selections.">
+        <div role="radiogroup" aria-label="Primary colour" className="flex flex-wrap gap-2">
+          {[{ id: 'theme' as const, label: `Palette default`, value: themePrimary }, ...ACCENTS.filter((a) => a.value !== themePrimary || shell.accent === a.id)].map((accent) => {
+            const selected = shell.accent === accent.id
+            return (
+              <button
+                key={accent.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                aria-label={accent.label}
+                title={accent.label}
+                onClick={() => setShell({ accent: accent.id })}
+                className={cn('accent-swatch', accent.id === 'theme' && 'is-theme')}
+                style={{ background: accent.value }}
+              />
+            )
+          })}
+        </div>
+      </SettingBlock>
+    </section>
+  )
+}
+
+function LayoutPreview({ layout }: { layout: Layout }) {
+  return (
+    <div className="palette-preview" data-preview-layout={layout}>
+      <div className="grid content-start gap-1.5 pt-1">
+        {[0, 1, 2].map((i) => <span key={i} className="h-1 w-5 rounded-full bg-muted-foreground/40" />)}
+      </div>
+      <div className="palette-preview-panel layout-preview-panel">
+        <span className="h-1.5 w-2/5 rounded-full bg-foreground/70" />
+        <span className="h-1 w-3/5 rounded-full bg-muted-foreground/50" />
+      </div>
+    </div>
+  )
+}
+
+function RangeWithPresets({
+  label,
+  presets,
+  value,
+  min,
+  max,
+  unit,
+  onChange,
+}: {
+  label: string
+  presets: readonly { label: string; value: number }[]
+  value: number
+  min: number
+  max: number
+  unit: string
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="grid justify-items-start gap-3">
+      <ToggleGroup
+        type="single"
+        size="sm"
+        spacing={0}
+        aria-label={`${label} presets`}
+        value={presets.find((p) => p.value === value) ? String(value) : ''}
+        onValueChange={(next) => next && onChange(Number(next))}
+        className="segmented"
+      >
+        {presets.map((preset) => (
+          <ToggleGroupItem key={preset.label} value={String(preset.value)}>
+            {preset.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <div className="flex items-center gap-3">
+        <input
+          type="range"
+          className="settings-range"
+          aria-label={label}
+          min={min}
+          max={max}
+          value={value}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        <output className="settings-range-value">{value} {unit}</output>
+      </div>
+    </div>
+  )
+}
+
+function ShapePane() {
+  const { shell, setShell } = useAppearance()
+  const layouts: { id: Layout; label: string; hint: string }[] = [
+    { id: 'floating', label: 'Floating', hint: 'A rounded card above the sidebar, with a small gap and shadow' },
+    { id: 'boxed', label: 'Boxed', hint: 'Edge to edge, set apart from the sidebar by a hairline' },
+  ]
+
+  return (
+    <section className="grid gap-8">
+      <PaneHeader title="Shape">How panels sit in the window and how round their corners are.</PaneHeader>
+
+      <SettingBlock title="Panels">
+        <div role="radiogroup" aria-label="Panels" className="choice-grid is-two">
+          {layouts.map((layout) => {
+            const selected = shell.layout === layout.id
+            return (
+              <button
+                key={layout.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className="choice-card"
+                onClick={() => setShell({ layout: layout.id })}
+              >
+                <LayoutPreview layout={layout.id} />
+                <span className="choice-card-label">
+                  <span>{layout.label}</span>
+                  {selected && <ActiveMark />}
+                </span>
+                <span className="choice-card-hint">{layout.hint}</span>
+              </button>
+            )
+          })}
+        </div>
+      </SettingBlock>
+
+      <SettingBlock title="Corner roundness" hint="Rounds panels, buttons, cards and menus across the app.">
+        <RangeWithPresets
+          label="Corner radius"
+          presets={RADIUS_PRESETS}
+          value={shell.radius}
+          min={0}
+          max={MAX_RADIUS}
+          unit="px"
+          onChange={(radius) => setShell({ radius })}
+        />
+      </SettingBlock>
+    </section>
+  )
+}
+
+function TypographyPane() {
+  const { shell, setShell } = useAppearance()
+  const zoom = Boolean(window.desktop?.setZoom)
+
+  return (
+    <section className="grid gap-8">
+      <PaneHeader title="Typography">The font and size of the app around your notes. Note text has its own settings under Reading.</PaneHeader>
+
+      <SettingBlock title="Interface font" hint="Used for the menu, tabs, dialogs and labels. Code stays in JetBrains Mono.">
+        <div role="radiogroup" aria-label="Interface font" className="choice-grid">
+          {UI_FONTS.map((font) => {
+            const selected = shell.uiFont === font.id
+            return (
+              <button
+                key={font.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className="choice-card"
+                style={{ fontFamily: font.family }}
+                onClick={() => setShell({ uiFont: font.id })}
+              >
+                <span className="flex items-center gap-3 px-1 pt-1">
+                  <span className="text-3xl leading-none">Aa</span>
+                  <span className="grid min-w-0 text-[12.5px] leading-snug">
+                    <span className="truncate">Weekly review</span>
+                    <span className="truncate text-muted-foreground">notes / journal</span>
+                  </span>
+                </span>
+                <span className="choice-card-label">
+                  <span>{font.label}</span>
+                  {selected && <ActiveMark />}
+                </span>
+                <span className="choice-card-hint">{font.hint}</span>
+              </button>
+            )
+          })}
+        </div>
+      </SettingBlock>
+
+      {zoom && (
+        <SettingBlock title="Interface size" hint="Scales the whole window, notes included. Larger sizes may truncate long names in narrow panels.">
+          <RangeWithPresets
+            label="Interface size"
+            presets={UI_SCALE_PRESETS}
+            value={shell.uiScale}
+            min={MIN_UI_SCALE}
+            max={MAX_UI_SCALE}
+            unit="%"
+            onChange={(uiScale) => setShell({ uiScale })}
+          />
+        </SettingBlock>
+      )}
+    </section>
+  )
+}
+
+function ReadingPane() {
   const { showToc, setShowToc } = useAppearance()
   const { highlight, setHighlight } = useHighlight()
 
   return (
     <section className="grid gap-8">
-      <header className="grid gap-1">
-        <h2 className="settings-pane-title">{reading ? 'Reading' : 'Appearance'}</h2>
-        <p className="text-sm text-muted-foreground">
-          {reading ? 'Make every note comfortable to read. Changes are saved automatically.' : 'Make this space your own. Changes are saved automatically.'}
-        </p>
-      </header>
+      <PaneHeader title="Reading">Make every note comfortable to read. Changes are saved automatically.</PaneHeader>
 
       <div className="grid gap-1">
-        {!reading && <PreferenceRow label="Color mode">
-          <ToggleGroup
-            type="single"
-            size="sm"
-            spacing={0}
-            aria-label="Appearance"
-            value={theme}
-            onValueChange={(value) => value && setTheme(value as Theme)}
-            className="segmented"
-          >
-            {APPEARANCE.map((option) => {
-              const Icon = option.icon
-              return (
-                <ToggleGroupItem key={option.value} value={option.value} aria-label={option.label} title={option.label}>
-                  <Icon />
-                  <span>{option.label}</span>
-                </ToggleGroupItem>
-              )
-            })}
-          </ToggleGroup>
-        </PreferenceRow>}
-
-        {reading && <PreferenceRow label="Text size">
+        <PreferenceRow label="Text size">
           <FontSizePicker />
-        </PreferenceRow>}
+        </PreferenceRow>
 
-        {reading && <div className="grid gap-3 border-b py-5">
+        <div className="grid gap-3 border-b py-5">
           <span className="text-sm font-medium">Reading typeface</span>
           <TypefacePicker />
-        </div>}
+        </div>
 
-        {reading && <PreferenceRow label="On this page menu">
+        <PreferenceRow label="On this page menu">
           <Switch checked={showToc} onCheckedChange={setShowToc} aria-label="Show the On this page menu beside notes" />
-        </PreferenceRow>}
+        </PreferenceRow>
 
-        {reading && <PreferenceRow label="Highlight color">
+        <PreferenceRow label="Highlight color">
           <div role="radiogroup" aria-label="Highlight color" className="flex flex-wrap gap-1.5">
             {HIGHLIGHT_COLORS.map((color) => {
               const selected = highlight === color.id
@@ -439,7 +733,7 @@ function GeneralPane({ reading = false }: { reading?: boolean }) {
               )
             })}
           </div>
-        </PreferenceRow>}
+        </PreferenceRow>
       </div>
 
       <div className="reading-preview typeset typeset-docs rounded-xl bg-muted/40 px-6 py-5">
@@ -449,6 +743,15 @@ function GeneralPane({ reading = false }: { reading?: boolean }) {
           <span className="ann-mark">a little highlight</span>.
         </p>
       </div>
+    </section>
+  )
+}
+
+function ShortcutsPane() {
+  return (
+    <section className="grid gap-8">
+      <PaneHeader title="Shortcuts">On macOS, use ⌘ instead of Ctrl. Plain-letter shortcuts are paused while typing.</PaneHeader>
+      <ShortcutsList />
     </section>
   )
 }

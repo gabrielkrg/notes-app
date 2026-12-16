@@ -33,8 +33,7 @@ import { CreateNoteDialog } from '@/components/create-note-dialog'
 import { DeleteNoteDialog } from '@/components/delete-note-dialog'
 import { RenameNoteDialog } from '@/components/rename-note-dialog'
 import { BookmarksDialog } from '@/components/bookmarks-dialog'
-import { SettingsDialog } from '@/components/settings-dialog'
-import { ShortcutsDialog } from '@/components/shortcuts-dialog'
+import { SettingsDialog, type SectionId } from '@/components/settings-dialog'
 import { QuickActions } from '@/components/quick-actions'
 import { isTypingTarget, navigationShortcut } from '@/lib/navigation-shortcuts.ts'
 import {
@@ -204,7 +203,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [bookmarksOpen, setBookmarksOpen] = useState(false)
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [settingsSection, setSettingsSection] = useState<SectionId>('theme')
   const [createState, setCreateState] = useState<CreateState | null>(null)
   const [pendingNote, setPendingNote] = useState<PendingNote | null>(null)
   const [savePending, setSavePending] = useState<SavePending | null>(null)
@@ -386,9 +385,11 @@ export default function App() {
         }
         return
       }
-      if (navigation === 'guide' && (!inDialog || shortcutsOpen)) {
+      if (navigation === 'guide' && (!inDialog || settingsOpen)) {
         event.preventDefault()
-        if (!event.repeat) setShortcutsOpen((open) => !open)
+        if (event.repeat) return
+        if (settingsOpen && settingsSection === 'shortcuts') setSettingsOpen(false)
+        else openSettings('shortcuts')
         return
       }
       if (navigation === 'bookmarks' && (!inDialog || bookmarksOpen)) {
@@ -406,8 +407,8 @@ export default function App() {
       }
       if (isSettingsShortcut(event)) {
         event.preventDefault()
-        if (!settingsOpen && !confirmLeave()) return
-        setSettingsOpen((open) => !open)
+        if (settingsOpen) setSettingsOpen(false)
+        else openSettings('theme')
         return
       }
       if (isReloadFoldersShortcut(event)) {
@@ -463,7 +464,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [prev, next, route, split, editing, dirty, draft, page, desktop, searchOpen, settingsOpen, bookmarksOpen, shortcutsOpen, canCreateAtRoot, defaultLabel, refreshing, pendingNote])
+  }, [prev, next, route, split, editing, dirty, draft, page, desktop, searchOpen, settingsOpen, settingsSection, bookmarksOpen, canCreateAtRoot, defaultLabel, refreshing, pendingNote])
 
   useEffect(() => {
     return () => chordRef.current?.dispose()
@@ -494,6 +495,12 @@ export default function App() {
     }
     if (!dirty) return true
     return window.confirm('Discard unsaved changes?')
+  }
+
+  function openSettings(section: SectionId) {
+    if (!settingsOpen && !confirmLeave(() => openSettings(section))) return
+    setSettingsSection(section)
+    setSettingsOpen(true)
   }
 
   function closePendingNote() {
@@ -1145,11 +1152,8 @@ function startEditing() {
           <QuickActions
             refreshing={refreshing}
             onReload={() => void refreshFolders()}
-            onOpenShortcuts={() => setShortcutsOpen(true)}
-            onOpenSettings={() => {
-              if (!confirmLeave()) return
-              setSettingsOpen(true)
-            }}
+            onOpenShortcuts={() => openSettings('shortcuts')}
+            onOpenSettings={() => openSettings('theme')}
           />
           <SearchCommand
             open={searchOpen}
@@ -1158,7 +1162,6 @@ function startEditing() {
             tree={tree}
             listenShortcut={!desktop}
           />
-          <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
           <BookmarksDialog
             open={bookmarksOpen}
             onOpenChange={setBookmarksOpen}
@@ -1169,6 +1172,8 @@ function startEditing() {
           <SettingsDialog
             open={settingsOpen}
             onOpenChange={setSettingsOpen}
+            section={settingsSection}
+            onSectionChange={setSettingsSection}
             githubError={githubError}
             onSaved={async () => {
               setEditing(false)

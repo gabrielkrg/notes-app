@@ -1,4 +1,3 @@
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 
 const groups = [
@@ -33,7 +32,7 @@ const groups = [
       ['Ctrl + ,', 'Open or close Settings.'],
       ['Ctrl + Shift + B', 'Open or close Bookmarks.'],
       ['Ctrl + D', 'Add or remove the current note bookmark.'],
-      ['Ctrl + /', 'Open or close this shortcut guide. ? also opens it while reading.'],
+      ['Ctrl + /', 'Open or close this list in Settings. ? also opens it while reading.'],
       ['F5', 'Reload notes folders and sync remote notes.'],
     ],
   },
@@ -56,35 +55,22 @@ const groups = [
   },
 ]
 
-export function ShortcutsDialog({ open, onOpenChange }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-}) {
+export function ShortcutsList() {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100svh-3rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
-        <DialogHeader className="border-b p-5 pr-12">
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
-          <DialogDescription>
-            On macOS, use ⌘ instead of Ctrl. Plain-letter shortcuts are paused while typing.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 overflow-y-auto p-5" tabIndex={0} aria-label="Shortcut descriptions">
-          {groups.map((group) => (
-            <section key={group.title} className="mb-6 last:mb-0">
-              <h3 className="mb-2 font-heading font-medium">{group.title}</h3>
-              <dl className="divide-y">
-                {group.shortcuts.map(([keys, description]) => (
-                  <div key={keys} className="grid grid-cols-[8.5rem_1fr] items-start gap-3 py-2.5 max-sm:grid-cols-1 max-sm:gap-1">
-                    <dt><Kbd className="h-auto whitespace-normal px-1.5 py-0.5">{keys}</Kbd></dt>
-                    <dd className="text-muted-foreground">{description}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <div className="grid gap-6">
+      {groups.map((group) => (
+        <section key={group.title}>
+          <h3 className="settings-block-title mb-2 font-medium">{group.title}</h3>
+          <dl className="divide-y">
+            {group.shortcuts.map(([keys, description]) => (
+              <div key={keys} className="grid grid-cols-[11rem_1fr] items-start gap-3 py-2.5 max-sm:grid-cols-1 max-sm:gap-1">
+                <dt><Kbd className="h-auto whitespace-normal px-1.5 py-0.5">{keys}</Kbd></dt>
+                <dd className="text-muted-foreground">{description}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
   )
 }

@@ -63,6 +63,8 @@ export type TitleBarOverlayInput = {
 export type DesktopApi = {
   platform: string
   setTitleBarOverlay(overlay: TitleBarOverlayInput): Promise<void>
+  /** Scales the whole interface, like browser zoom. */
+  setZoom?(factor: number): Promise<void>
   minimizeWindow(): Promise<void>
   toggleMaximizeWindow(): Promise<void>
   closeWindow(): Promise<void>

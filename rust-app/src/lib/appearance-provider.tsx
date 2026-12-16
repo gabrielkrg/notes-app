@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+
+import {
+  applyShellStyle,
+  paletteStyleSheet,
+  persistShellStyle,
+  readShellStyle,
+  type ShellStyle,
+} from './shell-style.ts'
 
 import {
   applyFontSize,
@@ -21,6 +29,8 @@ const AppearanceContext = createContext<{
   setFontSize: (size: FontSize) => void
   setTypeface: (typeface: Typeface) => void
   setShowToc: (show: boolean) => void
+  shell: ShellStyle
+  setShell: (patch: Partial<ShellStyle>) => void
 }>({
   fontSize: 'medium',
   typeface: 'grotesk-merriweather',
@@ -28,7 +38,17 @@ const AppearanceContext = createContext<{
   setFontSize: () => {},
   setTypeface: () => {},
   setShowToc: () => {},
+  shell: readShellStyle(),
+  setShell: () => {},
 })
+
+function installPaletteSheet(): void {
+  if (document.getElementById('palette-sheet')) return
+  const sheet = document.createElement('style')
+  sheet.id = 'palette-sheet'
+  sheet.textContent = paletteStyleSheet()
+  document.head.append(sheet)
+}
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [fontSize, setFontSizeState] = useState<FontSize>(() => {
@@ -43,6 +63,25 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   })
 
   const [showToc, setShowTocState] = useState(readShowToc)
+  const [shell, setShellState] = useState<ShellStyle>(() => {
+    const next = readShellStyle()
+    if (typeof document !== 'undefined') {
+      installPaletteSheet()
+      applyShellStyle(next)
+    }
+    return next
+  })
+  const setShell = useCallback((patch: Partial<ShellStyle>) => setShellState((s) => ({ ...s, ...patch })), [])
+
+  useEffect(() => {
+    applyShellStyle(shell)
+    persistShellStyle(shell)
+    syncDesktopTitleBar()
+  }, [shell])
+
+  useEffect(() => {
+    void window.desktop?.setZoom?.(shell.uiScale / 100)
+  }, [shell.uiScale])
 
   useEffect(() => {
     persistShowToc(showToc)
@@ -71,6 +110,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         setFontSize: setFontSizeState,
         setTypeface: setTypefaceState,
         setShowToc: setShowTocState,
+        shell,
+        setShell,
       }}
     >
       {children}

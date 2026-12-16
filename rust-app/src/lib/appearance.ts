@@ -1,5 +1,5 @@
 import { storageKey } from './config.ts'
-import { titleBarOverlay } from './title-bar.ts'
+import { isHexColor, titleBarOverlay } from './title-bar.ts'
 
 export const FONT_SIZES = [
   { id: 'small', label: 'Small', value: '16px' },
@@ -171,9 +171,16 @@ export function persistTypeface(id: Typeface): void {
 
 export function syncDesktopTitleBar(dark = document.documentElement.classList.contains('dark')): void {
   if (typeof window === 'undefined' || !window.desktop?.setTitleBarOverlay) return
-  // Use known light/dark tokens. Parsing computed CSS fails for oklch and used
-  // to leave the Windows caption overlay stuck on the dark fallback.
-  void window.desktop.setTitleBarOverlay(titleBarOverlay(dark))
+  // Palettes set --sidebar as hex; anything else (oklch) falls back to the known
+  // light/dark tokens, since parsing computed oklch used to leave the overlay stuck.
+  const fallback = titleBarOverlay(dark)
+  const style = getComputedStyle(document.documentElement)
+  const color = style.getPropertyValue('--sidebar').trim()
+  const symbolColor = style.getPropertyValue('--foreground').trim()
+  void window.desktop.setTitleBarOverlay({
+    color: isHexColor(color) ? color : fallback.color,
+    symbolColor: isHexColor(symbolColor) ? symbolColor : fallback.symbolColor,
+  })
 }
 
 /** Whether the "On this page" outline is shown beside notes. Defaults to shown. */

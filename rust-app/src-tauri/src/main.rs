@@ -406,6 +406,11 @@ async fn notes_command(
             window.close().map_err(|e| e.to_string())?;
             Ok(Value::Null)
         }
+        "set_zoom" => {
+            let factor = args["factor"].as_f64().unwrap_or(1.0).clamp(0.5, 2.0);
+            window.set_zoom(factor).map_err(|e| e.to_string())?;
+            Ok(Value::Null)
+        }
         "window_is_maximized" => Ok(json!(window.is_maximized().map_err(|e| e.to_string())?)),
         "set_title_bar_overlay" => {
             if let Some(color) = args["overlay"]["color"].as_str().filter(|s| {

@@ -28,7 +28,7 @@ npm run desktop
 
 ## Keyboard navigation
 
-Open the in-app guide with **Ctrl+/** or **Keyboard shortcuts** in the sidebar. It describes every app shortcut. On macOS, use **⌘** instead of **Ctrl**. Plain-letter shortcuts do not run while typing.
+Open the shortcut list with **Ctrl+/**, the keyboard button in the bottom-right dock, or **Settings → Shortcuts**. It describes every app shortcut. On macOS, use **⌘** instead of **Ctrl**. Plain-letter shortcuts do not run while typing.
 
 | Shortcut | Action |
 |---|---|
@@ -54,7 +54,7 @@ Open the in-app guide with **Ctrl+/** or **Keyboard shortcuts** in the sidebar. 
 | Ctrl+, | Open/close Settings |
 | Ctrl+Shift+B | Open/close Bookmarks |
 | Ctrl+D | Bookmark/unbookmark the current note |
-| Ctrl+/ or ? | Open/close the shortcut guide; ? works outside text fields |
+| Ctrl+/ or ? | Open/close Settings on the Shortcuts page; ? works outside text fields |
 | F5 | Reload folders and sync remote notes |
 | Ctrl+N | Start a new note in the default folder |
 | E | Start editing; leave editing when focus is outside a text field |

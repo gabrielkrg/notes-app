@@ -19,6 +19,7 @@ export async function installRustApi(): Promise<void> {
   const api: DesktopApi = {
     platform,
     setTitleBarOverlay: (overlay) => call('set_title_bar_overlay', { overlay }),
+    setZoom: (factor) => call('set_zoom', { factor }),
     minimizeWindow: () => call('window_minimize'),
     toggleMaximizeWindow: () => call('window_toggle_maximize'),
     closeWindow: () => call('window_close'),
