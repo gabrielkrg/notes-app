@@ -145,3 +145,11 @@ export function resolveVirtualNote(virtualPath: string, labeledRoots: LabeledRoo
   }
   return { ...found, relative: rest }
 }
+
+// The folder whose notes the sidebar lists at the top level. Only when it is
+// the sole folder (no other attached folder, no GitHub repo): with more than
+// one, every folder, the default included, shows as a folder in the tree.
+export function hoistedRootLabel(roots: string[] = [], defaultRoot = '', otherFolders = 0): string {
+  if (roots.length + otherFolders > 1) return ''
+  return labelForRoot(roots, defaultRoot)
+}

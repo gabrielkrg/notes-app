@@ -440,9 +440,9 @@ export function AppSidebar({
     setToken((n) => n + 1)
   }
   const singleRoot = roots.length === 1 ? roots[0] : null
-  // With one notes folder its contents sit at the top level, so the group itself
-  // stands in for that folder as a drop target.
-  const rootLabel = singleRoot ? tree[0]?.path.split('/')[0] || '' : ''
+  // With one notes folder and no GitHub repos its contents sit at the top level,
+  // so the group itself stands in for that folder as a drop target.
+  const rootLabel = singleRoot && !githubLabels.length ? tree[0]?.path.split('/')[0] || '' : ''
   const notesGroup = (
     <SidebarGroup
       className={`rounded-md ${treeDrag.overDir && treeDrag.overDir === rootLabel ? 'bg-sidebar-accent/60 ring-1 ring-sidebar-ring/70' : ''}`}

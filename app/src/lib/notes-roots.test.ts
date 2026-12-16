@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
 import {
+  hoistedRootLabel,
   attachedRootForDir,
   createParentPath,
   defaultNotesRootFromSettings,
@@ -266,5 +267,19 @@ describe('createParentPath', () => {
 
   it('returns empty when there is no default and parent is empty', () => {
     assert.equal(createParentPath('', roots, ''), '')
+  })
+})
+
+describe('hoistedRootLabel', () => {
+  it('hoists the default folder when it is the only one', () => {
+    assert.equal(hoistedRootLabel(['/home/me/notes'], '/home/me/notes'), 'notes')
+  })
+
+  it('keeps every folder in the tree when there are several', () => {
+    assert.equal(hoistedRootLabel(['/home/me/notes', '/home/me/work'], '/home/me/notes'), '')
+  })
+
+  it('counts GitHub repos as folders too', () => {
+    assert.equal(hoistedRootLabel(['/home/me/notes'], '/home/me/notes', 1), '')
   })
 })

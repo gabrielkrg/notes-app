@@ -95,7 +95,7 @@ import {
   stepFindIndex,
   type FindResult,
 } from '@/lib/find-in-page.ts'
-import { attachedRootForDir, labelForRoot, labelNotesRoots } from '@/lib/notes-roots.ts'
+import { attachedRootForDir, hoistedRootLabel, labelForRoot, labelNotesRoots } from '@/lib/notes-roots.ts'
 import type { DeleteTarget } from '@/lib/note-delete.ts'
 import type { NoteKind } from '@/lib/note-name.ts'
 import type { RenameTarget } from '@/lib/note-rename.ts'
@@ -232,7 +232,10 @@ export default function App() {
         })
         setContent({
           ...built,
-          navTree: hoistNavRoot(built.navTree, labelForRoot(currentRoots, currentDefault)),
+          navTree: hoistNavRoot(
+            built.navTree,
+            hoistedRootLabel(currentRoots, currentDefault, built.githubLabels.length),
+          ),
         })
         if (window.desktop.getGithubSyncErrors) {
           const errors = await window.desktop.getGithubSyncErrors()
