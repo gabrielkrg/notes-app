@@ -305,7 +305,7 @@ impl AppState {
                 *self.github.lock().map_err(|e| e.to_string())? = None;
                 Ok(json!({"persisted": persisted}))
             }
-            "open_note" | "open_in_browser" => {
+            "open_in_browser" => {
                 let file = self
                     .vault
                     .lock()
@@ -314,7 +314,7 @@ impl AppState {
                 if !file.is_file() {
                     return Err("Note not found".into());
                 }
-                open_file(&file, operation == "open_note")?;
+                open::that(&file).map_err(|e| e.to_string())?;
                 Ok(Value::Null)
             }
             "read_asset" => Ok(json!(self
@@ -376,55 +376,6 @@ impl AppState {
             _ => Err(format!("Unknown operation: {operation}")),
         }
     }
-}
-
-fn open_file(file: &std::path::Path, choose: bool) -> Result<()> {
-    #[cfg(target_os = "linux")]
-    if choose {
-        let uri = reqwest::Url::from_file_path(file)
-            .map_err(|_| "Invalid file path")?
-            .to_string();
-        for executable in ["kioclient", "kioclient5"] {
-            if std::process::Command::new(executable)
-                .args(["openWith", &uri])
-                .spawn()
-                .is_ok()
-            {
-                return Ok(());
-            }
-        }
-        if let Ok(status) = std::process::Command::new("gdbus")
-            .args([
-                "call",
-                "--session",
-                "--dest",
-                "org.freedesktop.portal.Desktop",
-                "--object-path",
-                "/org/freedesktop/portal/desktop",
-                "--method",
-                "org.freedesktop.portal.OpenURI.OpenURI",
-                "",
-                &uri,
-                "{'ask': <true>}",
-            ])
-            .status()
-        {
-            if status.success() {
-                return Ok(());
-            }
-        }
-    }
-    #[cfg(target_os = "windows")]
-    if choose {
-        std::process::Command::new("rundll32.exe")
-            .arg("shell32.dll,OpenAs_RunDLL")
-            .arg(file)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-        return Ok(());
-    }
-    let _ = choose;
-    open::that(file).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

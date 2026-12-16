@@ -15,7 +15,6 @@ npm run desktop
 
 - **Sidebar** — the file tree. Nested folders nest in the menu.
 - **Search** — `Ctrl+K` / `⌘K`.
-- **Open file** — pick an app from the system Open with dialog.
 - **Highlights** — select a phrase to highlight it or attach a note. Stored in the app, not in the file.
 - **Theme** — light / dark.
 - **Tabs** — open several notes at once in tabs along the top. Middle-click a note or folder in the sidebar (or right-click → Open in new tab) to open it in a new tab; middle-click a tab to close it. Open tabs come back when the app restarts.

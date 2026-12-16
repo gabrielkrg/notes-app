@@ -30,7 +30,6 @@ export async function installRustApi(): Promise<void> {
         .then((stop) => { if (disposed) stop(); else unlisten = stop })
       return () => { disposed = true; unlisten?.() }
     },
-    openNote: (file) => call('open_note', { file }),
     openInBrowser: (file) => call('open_in_browser', { file }),
     listNotes: (refreshGithub = false) => call('list_notes', { refreshGithub }),
     searchNotes: (query) => call('search_notes', { query }),

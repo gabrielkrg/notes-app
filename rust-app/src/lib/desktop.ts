@@ -68,7 +68,6 @@ export type DesktopApi = {
   closeWindow(): Promise<void>
   isMaximized(): Promise<boolean>
   onMaximizeChange(cb: (maximized: boolean) => void): () => void
-  openNote(file: string): Promise<void>
   openInBrowser(file: string): Promise<void>
   listNotes(refreshGithub?: boolean): Promise<NotesSnapshot>
   searchNotes?(query: string): Promise<{

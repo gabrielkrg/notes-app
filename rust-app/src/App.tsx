@@ -5,7 +5,6 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type MouseEvent,
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react'
@@ -18,7 +17,6 @@ import {
   Folder,
   Pencil,
   Save,
-  SquareArrowOutUpRight,
   Trash2,
   Globe,
   List,
@@ -94,7 +92,7 @@ import { AppearanceProvider, useAppearance } from '@/lib/appearance-provider'
 import { ThemeProvider } from '@/lib/theme'
 import { movedPath, type MoveSource } from '@/lib/tree-move.ts'
 import { bookmarkEntries, persistBookmarks, readBookmarks, toggleBookmark } from '@/lib/bookmarks.ts'
-import { noteEditorHref, storageKey } from '@/lib/config.ts'
+import { storageKey } from '@/lib/config.ts'
 import { isDesktop } from '@/lib/desktop'
 import type { CreatedNote } from '@/lib/desktop.ts'
 import { fetchBrowserGithubNotes } from '@/lib/github-client.ts'
@@ -185,13 +183,6 @@ function underPath(route: string, path: string) {
 
 function noteRelPath(file: string) {
   return file
-}
-
-function openNoteFile(event: MouseEvent<HTMLAnchorElement>, file: string) {
-  if (window.desktop?.openNote) {
-    event.preventDefault()
-    window.desktop.openNote(file)
-  }
 }
 
 function emptyContent(): Content {
@@ -1017,7 +1008,6 @@ function startEditing() {
                     next={null}
                     onGo={go}
                     desktop={desktop}
-                    notesRoots={roots}
                     editing
                     draft={draft}
                     dirty={Boolean(draft.trim())}
@@ -1054,7 +1044,6 @@ function startEditing() {
                     onGo={go}
                     onOpenSplit={openSplit}
                     desktop={desktop}
-                    notesRoots={roots}
                     editing={editing}
                     readonly={Boolean(page.readonly)}
                     draft={draft}
@@ -1409,7 +1398,6 @@ function Article({
   onGo,
   onOpenSplit,
   desktop,
-  notesRoots = [],
   editing,
   readonly = false,
   draft,
@@ -1435,7 +1423,6 @@ function Article({
   onGo: (route: string) => void
   onOpenSplit?: (route: string) => void
   desktop: boolean
-  notesRoots?: string[]
   editing: boolean
   readonly?: boolean
   draft: string
@@ -1779,32 +1766,9 @@ function Article({
                 Delete
               </Button>
             )}
-            {!readonly && (
-              <Button variant="outline" size="sm" asChild>
-                <a
-                  href={noteEditorHref(page.file, notesRoots.length ? { notesRoots } : {})}
-                  onClick={(event) => openNoteFile(event, page.file)}
-                  aria-label={`Open ${noteRelPath(page.file)} in editor`}
-                >
-                  <SquareArrowOutUpRight />
-                  Open file
-                </a>
-              </Button>
-            )}
           </div>
         </div>
-        {readonly ? (
-          <p className="w-fit font-mono text-sm text-muted-foreground">{noteRelPath(page.file)}</p>
-        ) : (
-          <a
-            href={noteEditorHref(page.file, notesRoots.length ? { notesRoots } : {})}
-            onClick={(event) => openNoteFile(event, page.file)}
-            className="w-fit font-mono text-sm text-muted-foreground transition-colors hover:text-foreground"
-            aria-label={`Open ${noteRelPath(page.file)} in editor`}
-          >
-            {noteRelPath(page.file)}
-          </a>
-        )}
+        <p className="w-fit font-mono text-sm text-muted-foreground">{noteRelPath(page.file)}</p>
         {readonly && !editing && (
           <p className="text-sm text-muted-foreground">This file is from GitHub and is read-only.</p>
         )}
