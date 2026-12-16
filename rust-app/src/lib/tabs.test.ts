@@ -7,10 +7,12 @@ import {
   dropTabs,
   initialTabs,
   mapTabRoutes,
+  moveTab,
   openTab,
   restoreTabs,
   serializeTabs,
   setActiveRoute,
+  shiftActiveTab,
   stepTab,
   tabAt,
   tabShortcut,
@@ -99,6 +101,23 @@ describe('tabs', () => {
     assert.equal(activeTab(restored).route, '')
   })
 
+  it('moves a tab to a new position and keeps the active one', () => {
+    const moved = moveTab(three(), 'a', 2)
+    assert.deepEqual(routes(moved), ['php/oop', '', 'php/arrays'])
+    assert.equal(moved.active, 'b')
+    assert.deepEqual(routes(moveTab(three(), 'c', -4)), ['', 'php/arrays', 'php/oop'])
+    const same = three()
+    assert.equal(moveTab(same, 'b', 1), same)
+    assert.equal(moveTab(same, 'zz', 0), same)
+  })
+
+  it('shifts the active tab one place, stopping at the ends', () => {
+    assert.deepEqual(routes(shiftActiveTab(three(), 1)), ['php/arrays', '', 'php/oop'])
+    assert.deepEqual(routes(shiftActiveTab(three(), -1)), ['php/oop', 'php/arrays', ''])
+    const first = { ...three(), active: 'a' }
+    assert.equal(shiftActiveTab(first, -1), first)
+  })
+
   it('ignores missing or broken saved tabs', () => {
     assert.equal(restoreTabs(null, () => true), null)
     assert.equal(restoreTabs('nope', () => true), null)
@@ -121,6 +140,11 @@ describe('tabShortcut', () => {
     assert.deepEqual(action({ key: 'PageUp', altKey: true }), { action: 'prev' })
     assert.deepEqual(action({ key: 'Tab', ctrlKey: true }), { action: 'next' })
     assert.deepEqual(action({ key: 'Tab', ctrlKey: true, shiftKey: true }), { action: 'prev' })
+  })
+
+  it('moves the active tab with Alt+Shift+PageDown / PageUp', () => {
+    assert.deepEqual(action({ key: 'PageDown', altKey: true, shiftKey: true }), { action: 'move', step: 1 })
+    assert.deepEqual(action({ key: 'PageUp', altKey: true, shiftKey: true }), { action: 'move', step: -1 })
   })
 
   it('jumps to a tab with Alt and its number, 9 meaning the last tab', () => {

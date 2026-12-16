@@ -18,6 +18,7 @@ const groups = [
       ['Ctrl + W', 'Close the current tab.'],
       ['Alt + 1 … 8 / Alt + 9', 'Go to that tab, or to the last tab with Alt + 9.'],
       ['Alt + PageDown / PageUp', 'Switch to the next or previous tab. Ctrl + Tab / Ctrl + Shift + Tab also work.'],
+      ['Alt + Shift + PageDown / PageUp', 'Move the current tab right or left. You can also drag tabs.'],
       ['[ / ]', 'Open the previous or next note.'],
       ['Tab / Shift + Tab', 'Move forward or backward through buttons, links, and fields.'],
     ],

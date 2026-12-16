@@ -76,10 +76,12 @@ import {
   dropTabs,
   initialTabs,
   mapTabRoutes,
+  moveTab,
   openTab,
   restoreTabs,
   serializeTabs,
   setActiveRoute,
+  shiftActiveTab,
   stepTab,
   tabAt,
   tabShortcut,
@@ -377,6 +379,7 @@ export default function App() {
         if (tabKey.action === 'next' || tabKey.action === 'prev') {
           selectTab(stepTab(tabsRef.current, tabKey.action === 'next' ? 1 : -1).id)
         }
+        if (tabKey.action === 'move') updateTabs(shiftActiveTab(tabsRef.current, tabKey.step))
         if (tabKey.action === 'goto') {
           const tab = tabAt(tabsRef.current, tabKey.index)
           if (tab) selectTab(tab.id)
@@ -869,6 +872,7 @@ function startEditing() {
                 onSelect={selectTab}
                 onClose={closeTabById}
                 onNew={() => newTab()}
+                onMove={(id: string, to: number) => updateTabs(moveTab(tabsRef.current, id, to))}
               />
               <WindowControls />
             </div>

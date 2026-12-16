@@ -54,6 +54,24 @@ export function stepTab(state: TabsState, step: number): Tab {
   return state.tabs[(((at + step) % n) + n) % n]
 }
 
+/** Move tab `id` to position `to` (clamped), keeping the active tab. */
+export function moveTab(state: TabsState, id: string, to: number): TabsState {
+  const from = state.tabs.findIndex((tab) => tab.id === id)
+  if (from < 0) return state
+  const target = Math.max(0, Math.min(to, state.tabs.length - 1))
+  if (target === from) return state
+  const tabs = [...state.tabs]
+  const [tab] = tabs.splice(from, 1)
+  tabs.splice(target, 0, tab)
+  return { ...state, tabs }
+}
+
+/** Move the active tab `step` places left or right, stopping at the ends. */
+export function shiftActiveTab(state: TabsState, step: number): TabsState {
+  const at = state.tabs.findIndex((tab) => tab.id === state.active)
+  return at < 0 ? state : moveTab(state, state.active, at + step)
+}
+
 /** Rewrite every tab's route, e.g. after a note or folder is renamed or moved. */
 export function mapTabRoutes(state: TabsState, fn: (route: string) => string): TabsState {
   let changed = false
@@ -108,6 +126,8 @@ export function restoreTabs(raw: string | null, exists: (route: string) => boole
 
 export type TabShortcut =
   | { action: 'new' | 'close' | 'next' | 'prev' }
+  /** Move the active tab one place right (1) or left (-1). */
+  | { action: 'move'; step: 1 | -1 }
   /** Jump to the tab at `index` (0-based); -1 is the last tab. */
   | { action: 'goto'; index: number }
 
@@ -123,7 +143,8 @@ function digitKey(event: { key: string; code?: string }): number | null {
  * Ctrl+T new tab and Ctrl+W close. Switching uses Alt: Alt+1 to Alt+8 jump to
  * that tab, Alt+9 to the last one, Alt+PageDown / Alt+PageUp go to the next or
  * previous tab. Ctrl+Tab / Ctrl+Shift+Tab also step, since Alt+Tab belongs to
- * the system's window switcher.
+ * the system's window switcher. Alt+Shift+PageDown / Alt+Shift+PageUp move the
+ * active tab right or left.
  */
 export function tabShortcut(event: {
   key: string
@@ -136,7 +157,12 @@ export function tabShortcut(event: {
   const key = event.key.toLowerCase()
   const mod = event.ctrlKey || event.metaKey
   if (event.altKey) {
-    if (mod || event.shiftKey) return null
+    if (mod) return null
+    if (event.shiftKey) {
+      if (key === 'pagedown') return { action: 'move', step: 1 }
+      if (key === 'pageup') return { action: 'move', step: -1 }
+      return null
+    }
     if (key === 'pagedown') return { action: 'next' }
     if (key === 'pageup') return { action: 'prev' }
     const n = digitKey(event)
