@@ -59,8 +59,8 @@ export function FindBar({
   const label = !query.trim() ? '' : result.count ? `${result.index + 1}/${result.count}` : 'No matches'
 
   return (
-    <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-lg border bg-background p-1.5 shadow-sm">
-      <Search className="ml-1.5 size-4 shrink-0 text-muted-foreground" />
+    <div className="sticky top-0 z-10 ml-auto flex w-fit max-w-full items-center gap-1 rounded-lg border bg-background p-1 shadow-sm">
+      <Search className="ml-1 size-3.5 shrink-0 text-muted-foreground" />
       <Input
         ref={setInput}
         type="text"
@@ -72,13 +72,13 @@ export function FindBar({
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
-        className="min-w-40 flex-1"
+        className="h-7 w-44 min-w-0 border-0 bg-transparent px-1.5 shadow-none focus-visible:ring-0 dark:bg-transparent"
       />
-      <span className="min-w-16 px-1 text-right text-xs tabular-nums text-muted-foreground">{label}</span>
+      <span className="shrink-0 px-1 text-xs tabular-nums whitespace-nowrap text-muted-foreground empty:hidden">{label}</span>
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon-xs"
         aria-label="Previous match"
         onMouseDown={(event) => event.preventDefault()}
         onClick={onPrev}
@@ -88,7 +88,7 @@ export function FindBar({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon-xs"
         aria-label="Next match"
         onMouseDown={(event) => event.preventDefault()}
         onClick={onNext}
@@ -98,7 +98,7 @@ export function FindBar({
       <Button
         type="button"
         variant="ghost"
-        size="icon-sm"
+        size="icon-xs"
         aria-label="Close find"
         onMouseDown={(event) => event.preventDefault()}
         onClick={onClose}
