@@ -49,6 +49,7 @@ const groups = [
       ['Ctrl + Shift + 9', 'Quote in the visual editor.'],
       ['Ctrl + `', 'Inline code in the visual editor.'],
       ['Ctrl + Alt + C', 'Code block in the visual editor.'],
+      ['Alt + ↑ / ↓', 'Move the current line, or the selected lines, up or down. In the visual editor, moves the paragraph or list item.'],
       ['Ctrl + K, Ctrl + O', 'Attach a notes folder (desktop). Press Ctrl + O within half a second.'],
       ['F', 'Enter or leave fullscreen for the open file (for HTML, while focus is outside the preview frame). Esc also leaves fullscreen.'],
     ],

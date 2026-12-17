@@ -3,6 +3,7 @@ import { forwardRef, useImperativeHandle, useRef } from 'react'
 import { highlightLanguage, highlightSource } from '@/lib/code-highlight.ts'
 import { revealInElement, revealInTextarea, type RevealOptions } from '@/lib/find-dom.ts'
 import type { TextMatch } from '@/lib/find-in-page.ts'
+import { moveLinesDirection, moveTextareaLines } from '@/lib/move-lines.ts'
 import type { CodeFileType } from '@/lib/note-name.ts'
 import { cn } from '@/lib/utils'
 
@@ -70,6 +71,13 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
         wrap="off"
         aria-label={readOnly ? 'Code' : 'Code editor'}
         onChange={(event) => onChange?.(event.target.value)}
+        onKeyDown={(event) => {
+          const direction = readOnly ? null : moveLinesDirection(event)
+          if (!direction) return
+          event.preventDefault()
+          event.stopPropagation()
+          moveTextareaLines(event.currentTarget, direction)
+        }}
         className={cn(
           surface,
           'col-start-1 row-start-1 z-10 resize-none overflow-hidden border-0 bg-transparent text-transparent caret-foreground shadow-none outline-none selection:bg-foreground/20 selection:text-transparent focus-visible:ring-0',

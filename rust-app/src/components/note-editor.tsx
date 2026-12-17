@@ -21,6 +21,7 @@ import { EDITOR_SHORTCUT_LABELS, editorShortcut, type EditorAction } from '@/lib
 import { collectText, revealInElement, revealInTextarea, type RevealOptions } from '@/lib/find-dom.ts'
 import type { TextMatch } from '@/lib/find-in-page.ts'
 import { htmlToMd, joinNote, mdToHtml, splitFrontmatter } from '@/lib/md-wysiwyg.ts'
+import { moveLinesDirection, moveTextareaLines } from '@/lib/move-lines.ts'
 import { loadNoteEditorTab, saveNoteEditorTab, type NoteEditorTab } from '@/lib/note-editor-tab.ts'
 
 export type NoteEditorHandle = {
@@ -103,6 +104,14 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
     emitMarkdown(next)
   }
 
+  function onTextKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    const direction = moveLinesDirection(event)
+    if (!direction) return
+    event.preventDefault()
+    event.stopPropagation()
+    moveTextareaLines(event.currentTarget, direction)
+  }
+
   function run(command: string, argument?: string) {
     visualRef.current?.focus()
     document.execCommand(command, false, argument)
@@ -171,6 +180,13 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
   }
 
   function onVisualKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const direction = moveLinesDirection(event)
+    if (direction) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (moveVisualBlocks(visualRef.current, direction)) emitFromVisual()
+      return
+    }
     const action = editorShortcut({
       key: event.key,
       code: event.code,
@@ -272,6 +288,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
           ref={textRef}
           value={value}
           onChange={onTextChange}
+          onKeyDown={onTextKeyDown}
           spellCheck={false}
           aria-label="Note source"
           className="min-h-128 resize-y font-mono text-[13px] leading-relaxed field-sizing-fixed"
@@ -333,4 +350,42 @@ function selectionIn(root: HTMLElement | null) {
   const range = sel.getRangeAt(0)
   if (!root.contains(range.commonAncestorContainer)) return null
   return { sel, range }
+}
+
+/** Block that Alt + ↑ / ↓ moves: the list item holding the node, or else the editor's top-level child. */
+function movableBlock(root: HTMLElement, node: Node): Element | null {
+  let el: Node | null = node
+  while (el && el !== root) {
+    if (el instanceof HTMLLIElement || el.parentNode === root) return el as Element
+    el = el.parentNode
+  }
+  return null
+}
+
+/** Swaps the blocks the selection covers with the sibling above or below, keeping the caret in place. */
+function moveVisualBlocks(root: HTMLElement | null, direction: 'up' | 'down') {
+  const ctx = selectionIn(root)
+  if (!ctx || !root) return false
+  const { startContainer, startOffset, endContainer, endOffset } = ctx.range
+  const first = movableBlock(root, startContainer)
+  if (!first) return false
+  let last = movableBlock(root, endContainer)
+  if (!last || last.parentNode !== first.parentNode) last = first
+  const parent = first.parentNode!
+  if (direction === 'up') {
+    const prev = first.previousElementSibling
+    if (!prev) return false
+    parent.insertBefore(prev, last.nextSibling)
+  } else {
+    const next = last.nextElementSibling
+    if (!next) return false
+    parent.insertBefore(next, first)
+  }
+  const range = document.createRange()
+  range.setStart(startContainer, startOffset)
+  range.setEnd(endContainer, endOffset)
+  ctx.sel.removeAllRanges()
+  ctx.sel.addRange(range)
+  ;(first as HTMLElement).scrollIntoView?.({ block: 'nearest' })
+  return true
 }
