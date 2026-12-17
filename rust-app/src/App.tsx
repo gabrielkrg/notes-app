@@ -944,7 +944,7 @@ function startEditing() {
                 aria-label="Note content"
                 className={`relative min-h-0 min-w-0 ${
                   showSplit ? 'w-full flex-1 md:w-(--split-main) md:flex-none' : 'flex-1'
-                } overflow-auto outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring`}
+                } overflow-auto outline-none`}
                 style={
                   showSplit
                     ? ({ '--split-main': formatSplitWidth(splitWidth) } as CSSProperties)
