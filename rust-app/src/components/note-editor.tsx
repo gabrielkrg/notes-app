@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   Bold,
   Code,
@@ -33,9 +33,11 @@ export type NoteEditorHandle = {
 type NoteEditorProps = {
   value: string
   onChange?: (value: string) => void
+  /** Put the caret in the editor as soon as it mounts. */
+  autoFocus?: boolean
 }
 
-export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEditor({ value, onChange }, ref) {
+export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEditor({ value, onChange, autoFocus = false }, ref) {
   const [tab, setTab] = useState<NoteEditorTab>(() => loadNoteEditorTab(window.localStorage))
   const visualRef = useRef<HTMLDivElement>(null)
   const textRef = useRef<HTMLTextAreaElement>(null)
@@ -72,6 +74,17 @@ export const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function
     prefixRef.current = prefix
     visualRef.current.innerHTML = mdToHtml(body) || '<p><br></p>'
   }, [value, tab])
+
+  useEffect(() => {
+    if (!autoFocus) return
+    // Next frame, so a closing menu that hands focus back to its trigger doesn't take it away.
+    const frame = requestAnimationFrame(() => {
+      const el = tabRef.current === 'editor' ? visualRef.current : textRef.current
+      el?.focus({ preventScroll: true })
+    })
+    return () => cancelAnimationFrame(frame)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useImperativeHandle(ref, () => ({
     flush() {

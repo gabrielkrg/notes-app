@@ -1020,6 +1020,7 @@ function startEditing() {
                     onGo={go}
                     desktop={desktop}
                     editing
+                    autoFocus
                     draft={draft}
                     dirty={Boolean(draft.trim())}
                     saving={false}
@@ -1407,6 +1408,7 @@ function Article({
   onOpenSplit,
   desktop,
   editing,
+  autoFocus = false,
   readonly = false,
   draft,
   dirty,
@@ -1432,6 +1434,8 @@ function Article({
   onOpenSplit?: (route: string) => void
   desktop: boolean
   editing: boolean
+  /** Focus the editor when it opens, for a note that was just created. */
+  autoFocus?: boolean
   readonly?: boolean
   draft: string
   dirty: boolean
@@ -1796,6 +1800,7 @@ function Article({
             ref={editorRef}
             value={draft}
             onChange={onDraftChange}
+            autoFocus={autoFocus}
           />
         ) : kind === 'text' ? (
           <PlainText
