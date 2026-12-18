@@ -29,6 +29,9 @@ struct Cached {
 pub struct Vault {
     roots: Vec<PathBuf>,
     labels: Vec<String>,
+    /// Identity of each root, so a folder renamed outside the app can be found again.
+    ids: Vec<Option<(u64, u64)>>,
+    healed: bool,
     default: Option<PathBuf>,
     cache: HashMap<PathBuf, Cached>,
 }
@@ -169,6 +172,8 @@ impl Vault {
         let mut vault = Self {
             roots: vec![],
             labels: vec![],
+            ids: vec![],
+            healed: false,
             default: None,
             cache: HashMap::new(),
         };
@@ -205,6 +210,7 @@ impl Vault {
     pub fn set_roots(&mut self, roots: Vec<PathBuf>) -> Result<Vec<String>> {
         let mut accepted = vec![];
         let mut labels = vec![];
+        let mut ids = vec![];
         let mut used = HashSet::new();
         for root in roots {
             let root = absolute(&root)?;
@@ -251,6 +257,7 @@ impl Vault {
             }
             used.insert(label.clone());
             labels.push(label);
+            ids.push(dir_id(&root));
             accepted.push(root);
         }
         self.default = self.default.take().filter(|p| accepted.contains(p));
@@ -259,8 +266,39 @@ impl Vault {
         }
         self.roots = accepted;
         self.labels = labels;
+        self.ids = ids;
         self.cache.clear();
         Ok(self.roots())
+    }
+    /// Follow roots that were renamed outside the app and detach ones that are gone,
+    /// so one moved folder never hides the others. Returns true when the roots changed.
+    pub fn heal_roots(&mut self) -> Result<bool> {
+        if self.roots.iter().all(|root| root.is_dir()) {
+            return Ok(false);
+        }
+        let mut next = vec![];
+        let mut default = self.default.clone();
+        for (root, id) in self.roots.iter().zip(&self.ids) {
+            let found = if root.is_dir() {
+                Some(root.clone())
+            } else {
+                id.and_then(|id| find_renamed(root, id))
+            };
+            if default.as_ref() == Some(root) {
+                default = found.clone();
+            }
+            if let Some(path) = found {
+                next.push(path);
+            }
+        }
+        self.default = default;
+        self.set_roots(next)?;
+        self.healed = true;
+        Ok(true)
+    }
+    /// True once after `heal_roots` changed the roots, so the caller can save them.
+    pub fn take_healed(&mut self) -> bool {
+        std::mem::take(&mut self.healed)
     }
     pub fn resolve(&self, file: &str) -> Result<PathBuf> {
         let normalized = file.replace('\\', "/");
@@ -292,6 +330,7 @@ impl Vault {
         Ok(path)
     }
     pub fn snapshot(&mut self) -> Result<BTreeMap<String, String>> {
+        self.heal_roots()?;
         let mut out = BTreeMap::new();
         let mut live = HashSet::new();
         for (root, label) in self.roots.iter().zip(&self.labels) {
@@ -299,7 +338,8 @@ impl Vault {
             let mut paths = vec![];
             walk(root, 0, &mut 0, &mut paths)?;
             for path in paths {
-                let m = fs::metadata(&path).map_err(err)?;
+                // A file can vanish between the walk and the read; skip it.
+                let Ok(m) = fs::metadata(&path) else { continue };
                 let modified = m.modified().ok();
                 let changed = changed(&m);
                 let stale = self
@@ -309,7 +349,8 @@ impl Vault {
                     .unwrap_or(true);
                 if stale {
                     no_symlinks(&path)?;
-                    let raw = String::from_utf8_lossy(&fs::read(&path).map_err(err)?).into_owned();
+                    let Ok(bytes) = fs::read(&path) else { continue };
+                    let raw = String::from_utf8_lossy(&bytes).into_owned();
                     self.cache.insert(
                         path.clone(),
                         Cached {
@@ -606,6 +647,23 @@ fn changed(m: &fs::Metadata) -> Option<SystemTime> {
 fn changed(m: &fs::Metadata) -> Option<SystemTime> {
     m.created().ok()
 }
+#[cfg(unix)]
+fn dir_id(path: &Path) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    fs::symlink_metadata(path).ok().map(|m| (m.dev(), m.ino()))
+}
+#[cfg(not(unix))]
+fn dir_id(_path: &Path) -> Option<(u64, u64)> {
+    None
+}
+/// Look beside a missing root for the same directory under a new name.
+fn find_renamed(root: &Path, id: (u64, u64)) -> Option<PathBuf> {
+    fs::read_dir(root.parent()?)
+        .ok()?
+        .flatten()
+        .map(|entry| entry.path())
+        .find(|path| path.is_dir() && dir_id(path) == Some(id))
+}
 fn walk(dir: &Path, depth: usize, dirs: &mut usize, out: &mut Vec<PathBuf>) -> Result<()> {
     if depth > 24 {
         return Ok(());
@@ -614,11 +672,16 @@ fn walk(dir: &Path, depth: usize, dirs: &mut usize, out: &mut Vec<PathBuf>) -> R
     if *dirs > 20_000 {
         return Err("That folder is too large to open as notes".into());
     }
-    for entry in fs::read_dir(dir).map_err(err)? {
-        let entry = entry.map_err(err)?;
+    let entries = match fs::read_dir(dir) {
+        // A subfolder renamed or removed mid-walk is simply skipped.
+        Err(e) if depth > 0 && e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        other => other.map_err(err)?,
+    };
+    for entry in entries {
+        let Ok(entry) = entry else { continue };
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        let kind = entry.file_type().map_err(err)?;
+        let Ok(kind) = entry.file_type() else { continue };
         if name.starts_with('.') || kind.is_symlink() {
             continue;
         }
@@ -752,6 +815,28 @@ mod tests {
         let raw = retitle("---\nother: kept\n---\n\n# Old\n\n# Second\n", "New: title");
         assert!(raw.contains("title: \"New: title\""));
         assert!(raw.contains("# Second"));
+    }
+    #[test]
+    fn follows_renamed_root_and_drops_missing_one() {
+        let temp = tempfile::tempdir().unwrap();
+        let a = temp.path().join("teach");
+        let b = temp.path().join("other/notes");
+        fs::create_dir_all(&a).unwrap();
+        fs::create_dir_all(&b).unwrap();
+        fs::write(a.join("a.md"), "a").unwrap();
+        fs::write(b.join("b.md"), "b").unwrap();
+        let mut vault = Vault::new(vec![a.clone(), b.clone()], Some(a.clone())).unwrap();
+        let renamed = temp.path().join("teaching");
+        fs::rename(&a, &renamed).unwrap();
+        fs::remove_dir_all(&b).unwrap();
+        let snapshot = vault.snapshot().unwrap();
+        if cfg!(unix) {
+            assert_eq!(snapshot["teaching/a.md"], "a");
+            assert_eq!(vault.roots(), vec![renamed.to_string_lossy().into_owned()]);
+            assert_eq!(vault.default_root(), renamed.to_string_lossy());
+        } else {
+            assert!(snapshot.is_empty());
+        }
     }
     #[cfg(unix)]
     #[test]

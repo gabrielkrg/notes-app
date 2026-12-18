@@ -250,6 +250,8 @@ export default function App() {
     setGithubError('')
     try {
       if (window.desktop?.listNotes) {
+        // List first: it can re-point or detach folders that moved on disk.
+        const snapshot = await window.desktop.listNotes(refreshGithub)
         let currentRoots = roots
         if (window.desktop.getNotesRoots) {
           currentRoots = await window.desktop.getNotesRoots()
@@ -260,7 +262,6 @@ export default function App() {
           currentDefault = await window.desktop.getDefaultNotesRoot()
           setDefaultRoot(currentDefault)
         }
-        const snapshot = await window.desktop.listNotes(refreshGithub)
         const built = buildContent(snapshot.files, {
           githubFiles: snapshot.githubFiles,
           githubNames: snapshot.githubNames,

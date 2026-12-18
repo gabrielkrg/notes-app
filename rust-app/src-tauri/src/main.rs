@@ -109,9 +109,30 @@ impl AppState {
         Ok(())
     }
 
+    /// Save roots the vault re-pointed or detached because their folder moved on disk.
+    fn persist_healed_roots(&self, vault: &Vault) -> Result<()> {
+        let mut settings = self.settings.lock().map_err(|e| e.to_string())?;
+        let mut next = settings.clone();
+        next.notes_roots = vault.roots().into_iter().map(PathBuf::from).collect();
+        let default = vault.default_root();
+        next.default_notes_root = (!default.is_empty()).then(|| PathBuf::from(default));
+        self.save_settings(&next)?;
+        *settings = next;
+        // Local labels changed, so remote labels must be recomputed against them.
+        *self.github.lock().map_err(|e| e.to_string())? = None;
+        Ok(())
+    }
+
     fn list_notes(&self, refresh_github: bool) -> Result<Value> {
         let _serial = self.snapshot_lock.lock().map_err(|e| e.to_string())?;
-        let mut files = self.vault.lock().map_err(|e| e.to_string())?.snapshot()?;
+        let mut files = {
+            let mut vault = self.vault.lock().map_err(|e| e.to_string())?;
+            let files = vault.snapshot()?;
+            if vault.take_healed() {
+                self.persist_healed_roots(&vault)?;
+            }
+            files
+        };
         let remotes = self
             .settings
             .lock()
