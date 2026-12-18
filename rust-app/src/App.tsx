@@ -157,6 +157,13 @@ type PendingNote = { parent: string }
 // the note is being left (it then offers Discard); `then` runs, unguarded, once
 // the note is saved or discarded.
 type SavePending = { leaving: boolean; then?: () => void }
+// An unfinished edit parked in a tab the user stepped away from.
+type TabSession = { pendingNote: PendingNote | null; editing: boolean; draft: string; dirty: boolean }
+
+function sessionUnsaved(session: TabSession | undefined) {
+  if (!session) return false
+  return session.pendingNote ? Boolean(session.draft.trim()) : session.dirty
+}
 
 function pendingNotePage(parent: string): NotePage {
   return {
@@ -210,6 +217,7 @@ export default function App() {
   const [tabState, setTabState] = useState<TabsState>(() => initialTabs(parseHash().route))
   const tabsRef = useRef(tabState)
   tabsRef.current = tabState
+  const [tabSessions, setTabSessions] = useState<Record<string, TabSession>>({})
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null)
   const [renameTarget, setRenameTarget] = useState<RenameTarget | null>(null)
   const [editing, setEditing] = useState(false)
@@ -357,6 +365,17 @@ export default function App() {
     if (restoredRef.current) localStorage.setItem(TABS_KEY, serializeTabs(tabState))
   }, [tabState])
 
+  // Forget parked edits of tabs that closed some other way (deleted notes, removed folders).
+  useEffect(() => {
+    setTabSessions((current) => {
+      const ids = Object.keys(current).filter((id) => !tabState.tabs.some((tab) => tab.id === id))
+      if (!ids.length) return current
+      const next = { ...current }
+      for (const id of ids) delete next[id]
+      return next
+    })
+  }, [tabState])
+
   useEffect(() => {
     noteRawRef.current = page?.raw || ''
   }, [page?.file, page?.raw])
@@ -473,13 +492,13 @@ export default function App() {
 
   useEffect(() => {
     function onLeave(event: BeforeUnloadEvent) {
-      if (!dirty) return
+      if (!dirty && !Object.values(tabSessions).some(sessionUnsaved)) return
       event.preventDefault()
       event.returnValue = ''
     }
     window.addEventListener('beforeunload', onLeave)
     return () => window.removeEventListener('beforeunload', onLeave)
-  }, [dirty])
+  }, [dirty, tabSessions])
 
   // Whether the current view may be left now. Leaving a new note that has text
   // in it opens the save dialog instead; `retry` runs after it is saved or discarded.
@@ -543,31 +562,59 @@ export default function App() {
     setTabState(next)
   }
 
-  function selectTab(id: string) {
-    if (id === tabsRef.current.active) return
-    if (!confirmLeave(() => selectTabNow(id))) return
-    selectTabNow(id)
+  // Park the active tab's unfinished edit (a new note, or changes to a note) so
+  // the user can work in another tab and come back to it later.
+  function stashActiveSession() {
+    const id = tabsRef.current.active
+    const latest = editing ? (editorRef.current?.flush?.() ?? draft) : draft
+    const session: TabSession = { pendingNote, editing, draft: latest, dirty }
+    setTabSessions((current) => {
+      const next = { ...current }
+      if (pendingNote || editing) next[id] = session
+      else delete next[id]
+      return next
+    })
+    setSavePending(null)
   }
 
-  function selectTabNow(id: string) {
+  function restoreSession(id: string) {
+    const session = tabSessions[id]
+    if (!session) return
+    setTabSessions((current) => {
+      const next = { ...current }
+      delete next[id]
+      return next
+    })
+    setPendingNote(session.pendingNote)
+    setEditing(session.editing)
+    setDraft(session.draft)
+    setDirty(session.dirty)
+  }
+
+  function selectTab(id: string) {
+    if (id === tabsRef.current.active) return
     const tab = tabsRef.current.tabs.find((item) => item.id === id)
     if (!tab) return
+    stashActiveSession()
     updateTabs({ ...tabsRef.current, active: id })
     goNow(tab.route)
+    restoreSession(id)
   }
 
   function newTab(nextRoute = '') {
-    if (!confirmLeave(() => newTabNow(nextRoute))) return
-    newTabNow(nextRoute)
-  }
-
-  function newTabNow(nextRoute: string) {
+    stashActiveSession()
     updateTabs(openTab(tabsRef.current, nextRoute))
     goNow(nextRoute)
   }
 
   function closeTabById(id: string) {
     if (id !== tabsRef.current.active) {
+      // A tab holding unsaved work comes to the front first, so closing it asks to save.
+      if (sessionUnsaved(tabSessions[id])) {
+        selectTab(id)
+        return
+      }
+      dropSession(id)
       updateTabs(closeTab(tabsRef.current, id))
       return
     }
@@ -579,6 +626,16 @@ export default function App() {
     const next = closeTab(tabsRef.current, id)
     updateTabs(next)
     goNow(activeTab(next).route)
+    if (next.active !== id) restoreSession(next.active)
+  }
+
+  function dropSession(id: string) {
+    setTabSessions((current) => {
+      if (!(id in current)) return current
+      const next = { ...current }
+      delete next[id]
+      return next
+    })
   }
 
   function openSplit(nextSplit: string) {
@@ -851,6 +908,8 @@ function startEditing() {
   const tabViews: TabView[] = tabState.tabs.map((tab) => {
     const isActive = tab.id === tabState.active
     if (isActive && pendingNote) return { id: tab.id, title: 'New note', kind: 'note', dirty: Boolean(draft.trim()) }
+    const parked = isActive ? undefined : tabSessions[tab.id]
+    if (parked?.pendingNote) return { id: tab.id, title: 'New note', kind: 'note', dirty: sessionUnsaved(parked) }
     if (!tab.route) return { id: tab.id, title: 'Dashboard', kind: 'dashboard' }
     const tabPage = pageByRoute(content.pages, tab.route)
     if (tabPage) {
@@ -858,7 +917,7 @@ function startEditing() {
         id: tab.id,
         title: tabPage.navLabel || tabPage.title,
         kind: tabPage.isIndex ? 'folder' : 'note',
-        dirty: isActive && dirty,
+        dirty: isActive ? dirty : sessionUnsaved(parked),
       }
     }
     const dir = dirForRoute(tree, tab.route)
@@ -1012,6 +1071,7 @@ function startEditing() {
                   </div>
                 ) : pendingNote ? (
                   <Article
+                    key={tabState.active}
                     page={pendingNotePage(pendingNote.parent)}
                     files={previewFiles}
                     folder={null}
