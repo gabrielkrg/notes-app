@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useRef, useState, type ComponentProps } from 'react'
 import { Check } from '@/components/icons'
 import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
@@ -128,13 +128,7 @@ export default function MarkdownView({
             h1() {
               return null
             },
-            pre({ node, children, ...props }) {
-              const code = node?.children[0]
-              if (code?.type === 'element' && code.tagName === 'code' && hasClass(code, 'language-mermaid')) {
-                return <MermaidDiagram source={hastText(code).replace(/\n$/, '')} />
-              }
-              return <pre {...props}>{children}</pre>
-            },
+            pre: MarkdownPre,
             table({ children }) {
               return (
                 <div className="typeset-scroll">
@@ -177,6 +171,17 @@ export default function MarkdownView({
       )}
     </Annotator>
   )
+}
+
+// Kept outside the component so React sees the same type on every render. An
+// inline function is a new component each time the note re-renders (the
+// outline re-renders it while scrolling), which rebuilt every diagram.
+function MarkdownPre({ node, children, ...props }: ComponentProps<'pre'> & { node?: HastLike }) {
+  const code = node?.children?.[0]
+  if (code?.type === 'element' && (code as { tagName?: string }).tagName === 'code' && hasClass(code, 'language-mermaid')) {
+    return <MermaidDiagram source={hastText(code).replace(/\n$/, '')} />
+  }
+  return <pre {...props}>{children}</pre>
 }
 
 type HastLike = { type: string; value?: string; children?: HastLike[]; properties?: Record<string, unknown> }
