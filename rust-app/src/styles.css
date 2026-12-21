@@ -428,3 +428,23 @@
     transparent calc(100% - 0.04em)
   );
 }
+
+.typeset-docs .mermaid-diagram {
+  margin-block-start: var(--typeset-flow);
+  overflow-x: auto;
+}
+
+.typeset-docs .mermaid-diagram > svg {
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.typeset-docs .mermaid-error {
+  text-align: start;
+}
+
+.typeset-docs .mermaid-error-message {
+  color: var(--destructive);
+  font-size: 0.875em;
+}

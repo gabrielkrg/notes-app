@@ -10,6 +10,7 @@ import {
   type Annotation,
 } from './annotations.ts'
 import { resolveMdHref, type NotePage } from './content.ts'
+import { MermaidDiagram } from './components/mermaid-diagram.tsx'
 import { markdownRemarkPlugins } from './lib/md-render.ts'
 import { rehypeTaskIndexes } from './lib/md-task.ts'
 
@@ -127,6 +128,13 @@ export default function MarkdownView({
             h1() {
               return null
             },
+            pre({ node, children, ...props }) {
+              const code = node?.children[0]
+              if (code?.type === 'element' && code.tagName === 'code' && hasClass(code, 'language-mermaid')) {
+                return <MermaidDiagram source={hastText(code).replace(/\n$/, '')} />
+              }
+              return <pre {...props}>{children}</pre>
+            },
             table({ children }) {
               return (
                 <div className="typeset-scroll">
@@ -169,4 +177,17 @@ export default function MarkdownView({
       )}
     </Annotator>
   )
+}
+
+type HastLike = { type: string; value?: string; children?: HastLike[]; properties?: Record<string, unknown> }
+
+function hasClass(node: HastLike, name: string): boolean {
+  const value = node.properties?.className
+  return Array.isArray(value) ? value.includes(name) : value === name
+}
+
+// The code's own text, whatever spans highlighting or annotations wrapped it in.
+function hastText(node: HastLike): string {
+  if (node.type === 'text') return node.value || ''
+  return (node.children || []).map(hastText).join('')
 }
