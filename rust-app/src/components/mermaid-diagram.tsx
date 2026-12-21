@@ -3,6 +3,16 @@ import { useEffect, useId, useState } from 'react'
 // Mermaid is large, so it loads on the first diagram rather than with the app.
 let mermaidModule: Promise<typeof import('mermaid')> | null = null
 const loadMermaid = () => (mermaidModule ??= import('mermaid'))
+let purifyModule: Promise<typeof import('dompurify')> | null = null
+const loadPurify = () => (purifyModule ??= import('dompurify'))
+
+// Mermaid escapes label text, but notes can come from other people's GitHub
+// repos and the app's CSP allows inline scripts, so the SVG is cleaned too.
+async function renderSvg(id: string, source: string, dark: boolean): Promise<string> {
+  const [{ default: mermaid }, { default: DOMPurify }] = await Promise.all([loadMermaid(), loadPurify()])
+  const { svg } = await mermaid.render(id, source, { config: { theme: dark ? 'dark' : 'default' } })
+  return DOMPurify.sanitize(svg, { USE_PROFILES: { svg: true, svgFilters: true }, ADD_ATTR: ['role'] })
+}
 
 function useDarkMode(): boolean {
   const read = () => document.documentElement.classList.contains('dark')
@@ -23,13 +33,10 @@ export function MermaidDiagram({ source }: { source: string }) {
 
   useEffect(() => {
     let cancelled = false
-    loadMermaid()
-      .then(({ default: mermaid }) =>
-        mermaid.render(id, source, { config: { theme: dark ? 'dark' : 'default' } }),
-      )
-      .then((result) => {
+    renderSvg(id, source, dark)
+      .then((clean) => {
         if (cancelled) return
-        setSvg(result.svg)
+        setSvg(clean)
         setError('')
       })
       .catch((err: unknown) => {
@@ -59,6 +66,6 @@ export function MermaidDiagram({ source }: { source: string }) {
       </pre>
     )
   }
-  // Mermaid escapes label text itself, so its SVG is safe to insert.
+  // Sanitized by DOMPurify in renderSvg.
   return <div className="mermaid-diagram" role="img" dangerouslySetInnerHTML={{ __html: svg }} />
 }
